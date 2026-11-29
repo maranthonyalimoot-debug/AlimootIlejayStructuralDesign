@@ -29,12 +29,13 @@ file name is used as the title of the Summary and README sheets.
 
 | Group | Cases | Used by |
 |---|---|---|
-| Design | Modal, static seismic X / Y (ELF), response spectrum X / Y | C1, C2a, C3, C5, C8 table A, C9 |
+| Design | Modal, static seismic X / Y (ELF), RS load cases X / Y (unscaled), RS design combination | C1, C2a, C3, C5, C8 table A, C9 |
 | Drift | Static drift case X / Y (ELF), RS drift case X / Y (load case **or load combination**) | C2b, C4.1a–c, C8 table B |
 | Other | Wind | C4.2 |
 
 The window has two tick boxes: one says whether the static drift cases include 0.7R, the other whether the RS drift
-cases do. Load combinations chosen here are selected for the ETABS tables, so their drifts and base reactions are read.
+cases do. Load combinations chosen here are selected for the ETABS tables, so their drifts and base reactions are read, and the
+factors on the RS load cases inside them are read from the combination definitions (Inputs section 6).
 Other design combinations are left out to keep the tables small.
 
 To use your own template (for example a macro-enabled one), put `Lateral_Checks_TEMPLATE.xlsm` (or `.xlsx`) next to the
@@ -55,7 +56,7 @@ script. It is then used instead of the built-in one.
 | C4.2 | Wind drift (serviceability) |
 | C5_Vert_Irreg | Separate tables for Type 1 soft story, Type 2 weight, Type 3 geometric, the 1.3× drift-ratio exception, Types 4 / 5 (manual), then a results table |
 | C6 / C7 | Plan irregularities; regularity (computed once on C7) and the required analysis procedure |
-| C8_RS_Scaling | A – design: RS design vs C2a V. B – drift: RS drift (without 0.7R) vs C2b V. Minimum 90% regular / 100% irregular / 80% site-specific, or a 85% / 90% override on Inputs |
+| C8_RS_Scaling | RS load cases stay unscaled (I·g/R); scaling is done in load combinations. A – design: factor needed on SPECX/SPECY in the design combination (e.g. `_SCALED_SPECXY`) = 90%·V(C2a) ÷ RS base shear. B – drift: factor needed in the drift combination = 90%·V(C2b) ÷ RS base shear × 0.7R. Each is compared with the factor now in the combination, read from ETABS. Minimum 90% regular / 100% irregular / 80% site-specific, or a 85% / 90% override |
 | C9 / C10 | P-Delta stability coefficient; mass source vs code W |
 | Stories, Header_Map, Raw_* | Story data, ETABS column lookup, and the ETABS tables as read |
 
