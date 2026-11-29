@@ -51,7 +51,7 @@ script. It is then used instead of the built-in one.
 | C2b_Drift_Base_Shear | T = T_B (not capped), Eq. 208-10 waived, Eq. 208-11 applied unless switched off on Inputs. ETABS drift reaction ÷ 0.7R is compared with the hand calculation |
 | C3.1 / C3.2 | Torsional irregularity (Plan Type 1), Ax and the required accidental eccentricity, from the static design cases with ±e (story / diaphragm tables) |
 | C4.1a / C4.1b | ELF story drift Δm ≤ 0.025h / 0.020h per eccentricity step (story / diaphragm tables) |
-| C4.1c_Drift_RS | RS drift of the RS drift X and Y cases, both directions, DCR and OK / FAIL per story |
+| C4.1c_Drift_RS | RS drift per story: X case drift in X, Y case drift in Y, with DCR and OK / FAIL. Orthogonal effects need an RS drift combination that includes them |
 | C4.2 | Wind drift (serviceability) |
 | C5_Vert_Irreg | Separate tables for Type 1 soft story, Type 2 weight, Type 3 geometric, the 1.3× drift-ratio exception, Types 4 / 5 (manual), then a results table |
 | C6 / C7 | Plan irregularities; regularity (computed once on C7) and the required analysis procedure |
