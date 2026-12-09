@@ -57,7 +57,7 @@ script. It is then used instead of the built-in one.
 | C5_Vert_Irreg | Separate tables for Type 1 soft story, Type 2 weight, Type 3 geometric, the 1.3× drift-ratio exception, Types 4 / 5 (manual), then a results table |
 | C6 / C7 | Plan irregularities; regularity (computed once on C7) and the required analysis procedure |
 | C8_RS_Scaling | RS load cases stay unscaled (I·g/R); scaling is done in load combinations. A – design: factor needed on SPECX/SPECY in the design combination (e.g. `_SCALED_SPECXY`) = 90%·V(C2a) ÷ RS base shear. B – drift: factor needed in the drift combination = 90%·V(C2b) ÷ RS base shear × 0.7R. Each is compared with the factor now in the combination, read from ETABS. Minimum 90% regular / 100% irregular / 80% site-specific, or a 100% / 90% / 80% override |
-| C9 / C10 | P-Delta stability coefficient; mass source vs code W |
+| C9 / C10 | C9 P-Delta θ is **hidden by default** and left out of the Summary and PDF (right-click a sheet tab > Unhide to show it); C10 mass source vs code W |
 | Stories, Header_Map, Raw_* | Story data, ETABS column lookup, and the ETABS tables as read |
 
 ## Copy-paste version (no API, no script)
