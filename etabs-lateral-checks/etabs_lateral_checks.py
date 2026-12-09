@@ -21,6 +21,7 @@ import argparse
 import datetime
 import glob
 import os
+import re
 import sys
 import traceback
 
@@ -591,6 +592,35 @@ def set_gravity_cases(wb, pats, log):
     return True
 
 
+MAX_XLSX_PATH = 215          # Excel cannot open a file whose full path is longer than about 218 characters
+
+
+def fit_path(out, log=print):
+    """Shorten the output file name if the full path is too long for Windows / Excel (deep SharePoint / OneDrive
+    folders). Same folder with a shorter name if possible, else Documents\\ETABS_Lateral_Checks."""
+    out = os.path.abspath(out)
+    if len(out) <= MAX_XLSX_PATH:
+        return out
+    folder, name = os.path.split(out)
+    stem, ext = os.path.splitext(name)
+    m = re.search(r"_Lateral_Checks_(\d{8}_\d{4})$", stem)
+    stamp = m.group(1) if m else f"{datetime.datetime.now():%Y%m%d_%H%M}"
+    model = stem[:m.start()] if m else stem
+    tail = f"_LC_{stamp}{ext}"
+    room = MAX_XLSX_PATH - len(folder) - 1 - len(tail)
+    if room >= 8:
+        new = os.path.join(folder, model[:room].rstrip(" ._-") + tail)
+    elif len(folder) + 1 + len(f"LC_{stamp}{ext}") <= MAX_XLSX_PATH:
+        new = os.path.join(folder, f"LC_{stamp}{ext}")
+    else:
+        folder = os.path.join(os.path.expanduser("~"), "Documents", "ETABS_Lateral_Checks")
+        os.makedirs(folder, exist_ok=True)
+        new = os.path.join(folder, model[:60].rstrip(" ._-") + tail)
+    log(f"NOTE: the full output path was {len(out)} characters – too long for Windows / Excel (about 218 max).")
+    log(f"      Saved instead as: {new}")
+    return new
+
+
 def run_export(settings, log=print, progress=lambda frac, msg="": None, SapModel=None):
     """
     settings keys: template, out, set_inputs (bool), cases {modal,eqx,...} (optional, keys of CASE_FIELDS),
@@ -701,6 +731,7 @@ def run_export(settings, log=print, progress=lambda frac, msg="": None, SapModel
     out = settings["out"]
     if is_xlsm and not out.lower().endswith(".xlsm"):
         out = os.path.splitext(out)[0] + ".xlsm"
+    out = fit_path(out, log)
     progress(0.92, "Saving workbook")
     wb.save(out)
     if old_units:
