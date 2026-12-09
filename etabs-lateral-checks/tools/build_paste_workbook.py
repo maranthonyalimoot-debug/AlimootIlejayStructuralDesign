@@ -130,26 +130,32 @@ class Area:
         hf = '""'
         for i in reversed(range(4)):
             hf = f"IF({conds[i]}>0,{i + 1},{hf})"
-        put(ws, f"{a}4", "Header row", F_BOLD, FL_KEY)
+        put(ws, f"{a}4", "Header in row", F_BOLD, FL_KEY)
         put(ws, f"{L(col + 1)}4", "=" + hf, F_BOLD, align=MID)
         self.H = f"{q(ws)}${L(col + 1)}$4"
         put(ws, f"{L(col + 2)}4", "Status", F_BOLD, FL_KEY)
         ws.merge_cells(f"{L(col + 3)}4:{L(col + 8)}4")
         put(ws, f"{L(col + 9)}4", "Load cases / combinations to include:", F_NOTE, border=None)
         put(ws, f"{L(col + 14)}4", cases, Font(name=FONT, size=9, bold=True, color="7F6000"), border=None)
+        for r, lab in ((5, "Needed column"), (6, "Found in column"), (7, "Check")):
+            put(ws, f"{a}{r}", lab, F_BOLD, FL_KEY)
+        # helper: position of each needed column inside the pasted block (used by all formulas), small grey cells
+        hc = col + 20
+        put(ws, f"{L(hc)}5", "helper – position in the pasted block (used by the formulas):", Font(name=FONT, size=8, color="A6A6A6"), border=None)
         self.colref = {}
         for i, (f, alts) in enumerate(fields):
-            c = L(col + i)
+            c, h = L(col + 1 + i), L(hc + i)
             put(ws, f"{c}5", f, Font(name=FONT, size=9, bold=True), FL_KEY, align=CENTER)
             m = '""'
             for alt in reversed([f] + alts):
                 m = f'IFERROR(MATCH("{alt}",INDEX({self.rng},{self.H},0),0),{m})'
-            put(ws, f"{c}6", f'=IF({self.H}="","",{m})', Font(name=FONT, size=9), align=MID)
-            put(ws, f"{c}7", f'=IF({self.H}="","",IF({c}6="","MISSING","OK"))', Font(name=FONT, size=9), align=MID)
-            self.colref[f] = f"{q(ws)}${c}$6"
-        status_cf(ws, f"{a}7:{L(col + len(fields) - 1)}7")
+            put(ws, f"{h}6", f'=IF({self.H}="","",{m})', Font(name=FONT, size=8, color="A6A6A6"), align=MID, border=None)
+            put(ws, f"{c}6", f'=IF({h}6="","",SUBSTITUTE(ADDRESS(1,COLUMN(${a}${P0})+{h}6-1,4),"1",""))', F_BOLD, align=MID)
+            put(ws, f"{c}7", f'=IF({self.H}="","",IF({h}6="","MISSING","OK"))', Font(name=FONT, size=9), align=MID)
+            self.colref[f] = f"{q(ws)}${h}$6"
         n = len(fields)
-        put(ws, f"{L(col + 3)}4", f'=IF({self.H}="","EMPTY – paste the table",IF(COUNTIF({a}7:{L(col + n - 1)}7,"MISSING")>0,'
+        status_cf(ws, f"{L(col + 1)}7:{L(col + n)}7")
+        put(ws, f"{L(col + 3)}4", f'=IF({self.H}="","EMPTY – paste the table",IF(COUNTIF({L(col + 1)}7:{L(col + n)}7,"MISSING")>0,'
                                   f'"MISSING COLUMNS – see row 7","OK – "&COUNT(INDEX({self.rng},0,{self.colref.get(keys[0], self.colref[fields[-1][0]])}))&" data rows"))',
             F_BOLD, align=MID)
         status_cf(ws, f"{L(col + 3)}4")
@@ -990,8 +996,8 @@ steps = [
     "3. For each table below: Display > Show Tables, tick the table, choose the load cases / combinations listed, open it, "
     "select the whole table with its header row and copy (Ctrl+A, Ctrl+C; or File > Export to Excel and copy the block).",
     "4. On the sheet named below click the yellow paste cell (row 9 of the yellow area, column T or further right) and paste (Ctrl+V). "
-    "The area's Status cell (row 4) turns OK when every needed column was found. If a new table is shorter than the old one, "
-    "delete the old rows first.",
+    "Row 4 shows the Status (OK when every needed column was found); row 6 shows the column where each needed field was found. "
+    "If a new table is shorter than the old one, delete the old rows first.",
     "5. Read the results at the top of each sheet; everything is collected on Summary. Sheet 8 (RS scaling) comes last.",
 ]
 for k, t in enumerate(steps):
