@@ -49,7 +49,7 @@ script. It is then used instead of the built-in one.
 | Inputs | 1 status · 2 seismic parameters (from ETABS) · 3 building and stories · 4 design load cases · 5 drift load cases · 6 RS scaling options · 7 torsion · 8 drift, wind and tolerances · 9 P-Delta gravity cases. Yellow = you enter, blue = from ETABS |
 | C1_Modal | Periods, mass participation ≥ 90%, first modes translational |
 | C2a_Design_Base_Shear | T = min(T_B, 1.3·Ta / 1.4·Ta) and V with Eq. 208-8 to 208-11, compared with ETABS |
-| C2b_Drift_Base_Shear | T = T_B (not capped), Eq. 208-10 waived, Eq. 208-11 applied unless switched off on Inputs. ETABS drift reaction ÷ 0.7R is compared with the hand calculation |
+| C2b_Drift_Base_Shear | T = T_B (not capped), Eq. 208-10 waived, Eq. 208-11 not applied unless switched on on Inputs (default N). ETABS drift reaction ÷ 0.7R is compared with the hand calculation |
 | C3.1 / C3.2 | Torsional irregularity (Plan Type 1), Ax and the required accidental eccentricity, from the static design cases with ±e (story / diaphragm tables) |
 | C4.1a / C4.1b | ELF story drift Δm ≤ 0.025h / 0.020h per eccentricity step (story / diaphragm tables) |
 | C4.1c_Drift_RS | RS drift per story: X case drift in X, Y case drift in Y, with DCR and OK / FAIL. Orthogonal effects need an RS drift combination that includes them |
@@ -71,7 +71,7 @@ area shows a status (OK / MISSING COLUMNS / EMPTY).
 |---|---|---|
 | Inputs | – (type the code parameters and case / combination names) | – |
 | 1_Design_Base_Shear | Story Definitions, Mass Summary by Story, Modal Participating Mass Ratios, Base Reactions | Periods, mass participation, design base shear, story list (Include Y/N) |
-| 2_Drift_Base_Shear | – (uses sheet 1) | Drift base shear (T not capped, Eq. 208-10 waived, Eq. 208-11 switchable) |
+| 2_Drift_Base_Shear | – (uses sheet 1) | Drift base shear (T not capped, Eq. 208-10 waived, Eq. 208-11 off by default, switchable) |
 | 3_Torsion | Story Max Over Avg Drifts, Story Max Over Avg Displacements | Plan Type 1, Ax, required eccentricity |
 | 4_Story_Drift | Story Drifts | ELF drift and RS drift (DCR per story) |
 | 5_Vertical_Irreg | Story Stiffness | Types 1–5 in separate tables, 1.3× drift exception |
@@ -84,8 +84,8 @@ Needs Excel 2019 or Microsoft 365 (MAXIFS / MINIFS). The workbook is generated b
 ## Code notes
 
 - **Drift base shear (Sec. 208.5.10.3 / UBC 1630.10.3):** the period may be used without the cap, and only Eq. 208-10
-  (0.11·Ca·I·W) may be disregarded. The Zone 4 minimum, Eq. 208-11 (0.8·Z·Nv·I·W/R), is not waived, so C2b applies it
-  by default. A switch on Inputs turns it off.
+  (0.11·Ca·I·W) may be disregarded. The Zone 4 minimum, Eq. 208-11 (0.8·Z·Nv·I·W/R), is not applied to the drift
+  base shear by default (Inputs switch = N); set it to Y to apply it.
 - **Story range of the drift pattern:** the drift base shear (W, hn) and the drift checks use the Top / Bottom Story of
   the drift load pattern (EQX_DRIFT), which can differ from the design pattern (EQX). The script reads both from the
   Auto Seismic table; in the copy-paste workbook type them on Inputs (blank = same as design).

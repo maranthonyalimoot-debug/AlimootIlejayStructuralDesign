@@ -248,8 +248,8 @@ SPEC = [
     ("RS drift combination X", "_SCALED_SPECX_DRIFT", None, "RS load case × 0.7R × scaling", None),
     ("RS drift combination Y", "_SCALED_SPECY_DRIFT", None, None, None),
     ("RS drift combinations include 0.7R? (Y/N)", "Y", None, None, '"Y,N"'),
-    ("Apply Eq. 208-11 (Zone 4 minimum) to the drift base shear? (Y/N)", "Y", None,
-     "Sec. 208.5.10.3 waives only Eq. 208-10 for drift", '"Y,N"'),
+    ("Apply Eq. 208-11 (Zone 4 minimum) to the drift base shear? (Y/N)", "N", None,
+     "Default N = not applied; set Y to apply (Sec. 208.5.10.3 expressly waives only Eq. 208-10)", '"Y,N"'),
     (S_, "5. Torsion"),
     ("Accidental eccentricity ratio used — X", 0.05, None, "ETABS EQX eccentricity ratio", None),
     ("Accidental eccentricity ratio used — Y", 0.05, None, None, None),
@@ -435,7 +435,7 @@ status_cf(ws, "B32:C32")
 ws = S2
 title(ws, "Drift Base Shear — static base shear used for drift (T not capped, Eq. 208-10 not applied)",
       "Uses the tables pasted on sheet 1 (no paste here). NSCP 2015 Sec. 208.5.10.3: for drift, T = T_B without the cap and "
-      "Eq. 208-10 (0.11·Ca·I·W) may be disregarded. Eq. 208-11 (Zone 4) is NOT waived – applied unless switched off on Inputs.", "E")
+      "Eq. 208-10 (0.11·Ca·I·W) may be disregarded. Eq. 208-11 (Zone 4) is not applied by default – set Y on Inputs to apply it.", "E")
 widths(ws, {"A": 46, "B": 16, "C": 16, "D": 10, "E": 46})
 banner(ws, 4, "STATIC DRIFT BASE SHEAR")
 header(ws, 5, ["Item", "X", "Y", "Unit", "Reference"])
@@ -1035,7 +1035,7 @@ for k, rowv in enumerate(tbl):
         put(ws, f"{L(1 + j)}{10 + k}", v, F_TXT, align=WRAP)
 notes = [
     "Notes",
-    "• Drift base shear (Sec. 208.5.10.3): T_B not capped and Eq. 208-10 disregarded; Eq. 208-11 (Zone 4) still applied unless switched off on Inputs.",
+    "• Drift base shear (Sec. 208.5.10.3): T_B not capped and Eq. 208-10 disregarded; Eq. 208-11 (Zone 4) not applied unless switched on on Inputs (default N).",
     "• Torsional irregularity uses the static design cases with ±accidental eccentricity (all steps), not the response spectrum.",
     "• RS drift is checked in the direction of each combination (X combination → X drift, Y → Y). Orthogonal effects need a combination that includes them.",
     "• Stories with Include = N on sheet 1 are skipped in every check. Weak story (Type 5) and plan Types 2–5 are manual (yellow).",
