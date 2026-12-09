@@ -254,8 +254,8 @@ SPEC = [
     (S_, "6. Response spectrum scaling"),
     ("Static V used for RS scaling (ETABS / HAND)", "ETABS", None, "ETABS base reaction or hand calculation", '"ETABS,HAND"'),
     ("Site-specific spectrum used? (Y/N)", "N", None, "Code minimum 80% instead of 90% (regular)", '"Y,N"'),
-    ("Minimum fraction – design scaling (CODE / 0.85 / 0.90)", "CODE", None, "CODE = 90% regular / 100% irregular", '"CODE,0.85,0.90"'),
-    ("Minimum fraction – drift scaling (CODE / 0.85 / 0.90)", "CODE", None, None, '"CODE,0.85,0.90"'),
+    ("Minimum fraction – design scaling (CODE / 0.80 / 0.85 / 0.90)", "CODE", None, "CODE = 90% regular, 100% irregular, 80% site-specific; or pick 0.80 / 0.85 / 0.90", '"CODE,0.80,0.85,0.90"'),
+    ("Minimum fraction – drift scaling (CODE / 0.80 / 0.85 / 0.90)", "CODE", None, None, '"CODE,0.80,0.85,0.90"'),
     ("Allow scaling DOWN to the minimum? (Y/N)", "N", None, None, '"Y,N"'),
     ("Factor on RS X in the design combination (blank = from pasted table)", None, None, "Override only if not pasted on sheet 8", None),
     ("Factor on RS Y in the design combination (blank = from pasted table)", None, None, None, None),
@@ -817,7 +817,7 @@ ws = S8
 title(ws, "Response spectrum scaling — factors in the load combinations (Sec. 208.6.5.4)",
       "The RS load cases stay unscaled (I·g/R); scaling is done in load combinations. Paste Load Combination Definitions (optional) so the "
       "factors now in your combinations are read; otherwise type them on Inputs section 6. Base reactions come from sheet 1. Minimum "
-      "fraction: 90% regular, 100% irregular, 80% regular site-specific, or the 85% / 90% override.", "D")
+      "fraction: 90% regular, 100% irregular, 80% regular site-specific, or the 80% / 85% / 90% override.", "D")
 widths(ws, {"A": 56, "B": 20, "C": 20, "D": 62})
 CMB = Area(ws, next_area(0), "Load Combination Definitions", [("Name", []), ("Load Name", ["LoadName", "Case Name"]), ("SF", ["Scale Factor", "ScaleFactor"])],
            ["SF", "Scale Factor"], "the RS design combination and the RS drift combinations")
@@ -850,7 +850,7 @@ def scaling(top, design):
     header(ws, top + 1, ["Item", "X", "Y", "Note"], color=color)
     r0 = top + 2
     R = lambda i: r0 + i
-    ov = "Minimum fraction – design scaling (CODE / 0.85 / 0.90)" if design else "Minimum fraction – drift scaling (CODE / 0.85 / 0.90)"
+    ov = "Minimum fraction – design scaling (CODE / 0.80 / 0.85 / 0.90)" if design else "Minimum fraction – drift scaling (CODE / 0.80 / 0.85 / 0.90)"
     rows = [
         ("RS load case (unscaled)", lambda c, k: f"={(RSX, RSY)[k]}&\"\"", None, "Inputs section 3"),
         ("ETABS base shear of the RS load case", lambda c, k: "=" + blank0(maxabs(BR, ("FX", "FY")[k], [("Output Case", (RSX, RSY)[k])])), "#,##0",
