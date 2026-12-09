@@ -86,6 +86,9 @@ Needs Excel 2019 or Microsoft 365 (MAXIFS / MINIFS). The workbook is generated b
 - **Drift base shear (Sec. 208.5.10.3 / UBC 1630.10.3):** the period may be used without the cap, and only Eq. 208-10
   (0.11·Ca·I·W) may be disregarded. The Zone 4 minimum, Eq. 208-11 (0.8·Z·Nv·I·W/R), is not waived, so C2b applies it
   by default. A switch on Inputs turns it off.
+- **Story range of the drift pattern:** the drift base shear (W, hn) and the drift checks use the Top / Bottom Story of
+  the drift load pattern (EQX_DRIFT), which can differ from the design pattern (EQX). The script reads both from the
+  Auto Seismic table; in the copy-paste workbook type them on Inputs (blank = same as design).
 - **Torsional irregularity** is checked with the static design cases with accidental eccentricity, not with the
   response spectrum. Response spectrum results are unsigned peak values per point, so a max/avg ratio from them is not
   meaningful.

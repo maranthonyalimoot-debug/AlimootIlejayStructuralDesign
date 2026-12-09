@@ -229,6 +229,8 @@ SPEC = [
     (S_, "2. Building"),
     ("Top story for hn and W (blank = top of Story Definitions)", None, None, "ETABS Auto Seismic \"Top Story\"", None),
     ("Base story (its mass is excluded; blank = none)", None, None, "ETABS Auto Seismic \"Bottom Story\"", None),
+    ("Top story of the DRIFT pattern (blank = same as above)", None, None, "EQX_DRIFT \"Top Story\" – drift base shear (sheet 2) and drift checks (sheet 4)", None),
+    ("Base story of the DRIFT pattern (blank = same as above)", None, None, "EQX_DRIFT \"Bottom Story\"", None),
     ("hn override (optional)", None, "m", "Blank = Top Story elevation − Base Story elevation", None),
     ("Same structural system throughout height? (Y/N)", "Y", None, "Dynamic-analysis trigger", '"Y,N"'),
     ("Static procedure height limit", 75, "m", "NSCP 75 m", None),
@@ -308,7 +310,7 @@ title(ws, "Design Base Shear — periods, modal participation and static design 
       "Paste the four ETABS tables in the yellow areas to the right (from column T): Story Definitions, Mass Summary by Story, "
       "Modal Participating Mass Ratios and Base Reactions. Set ETABS units to kN, m before copying. NSCP 2015 Sec. 208.5.2: "
       "T = min(T_B, cap·Ta); V = Cv·I·W/(R·T) within Eq. 208-9 to 208-11.")
-widths(ws, {"A": 46, "B": 16, "C": 16, "D": 12, "E": 12, "F": 12, "G": 12, "H": 3, "I": 14, "J": 10})
+widths(ws, {"A": 46, "B": 16, "C": 16, "D": 12, "E": 12, "F": 12, "G": 12, "H": 12, "I": 14, "J": 10})
 SD = Area(ws, next_area(0), "Story Definitions", [("Story", ["Name"]), ("Height", [])], ["Height"], "—")
 MS = Area(ws, next_area(1), "Mass Summary by Story", [("Story", []), ("UX", ["Mass X", "MassX"])], ["UX", "Mass X"], "—")
 MO = Area(ws, next_area(2), "Modal Participating Mass Ratios",
@@ -319,8 +321,9 @@ BR = Area(ws, next_area(3), "Base Reactions", [("Output Case", ["OutputCase"]), 
 
 # stories table (rows SR0 .. SR0+NS-1)
 SR0 = 42
-banner(ws, SR0 - 3, "C. STORIES (from Story Definitions and Mass Summary; top to bottom)", "A", "G")
-header(ws, SR0 - 2, ["Story", "Height (m)", "Elevation (m)", "Mass (t)", "Weight (kN)", "In seismic range\n(W, hn)", "Include in\nchecks (Y/N)"])
+banner(ws, SR0 - 3, "C. STORIES (from Story Definitions and Mass Summary; top to bottom)", "A", "H")
+header(ws, SR0 - 2, ["Story", "Height (m)", "Elevation (m)", "Mass (t)", "Weight (kN)", "In seismic range\n(W, hn)", "Include in\nchecks (Y/N)",
+                    "In DRIFT\nrange"])
 put(ws, f"A{SR0 - 1}", "Stories with Include = N are skipped in every check (yellow – you can change it).", F_NOTE, border=None)
 put(ws, f"I{SR0 - 2}", "First data row", F_NOTE, FL_KEY)
 put(ws, f"J{SR0 - 2}", f'=IF({SD.H}="","",IF(ISNUMBER({SD.at("Height", SD.H + "+1")}),{SD.H}+1,{SD.H}+2))', align=MID)
@@ -338,8 +341,15 @@ BASE = inp("Base story (its mass is excluded; blank = none)")
 put(ws, f"J{SR0 + 2}", f'=IF({TOP}="",1,IFERROR(MATCH({TOP},$A${SR0}:$A${SR0 + NS - 1},0),1))', align=MID)
 put(ws, f"I{SR0 + 3}", "Base story #", F_NOTE, FL_KEY)
 put(ws, f"J{SR0 + 3}", f'=IF({BASE}="",$J${SR0 + 1}+1,IFERROR(MATCH({BASE},$A${SR0}:$A${SR0 + NS - 1},0),$J${SR0 + 1}+1))', align=MID)
+DTOP = inp("Top story of the DRIFT pattern (blank = same as above)")
+DBASE = inp("Base story of the DRIFT pattern (blank = same as above)")
+put(ws, f"I{SR0 + 4}", "Drift top #", F_NOTE, FL_KEY)
+put(ws, f"J{SR0 + 4}", f'=IF({DTOP}="",$J${SR0 + 2},IFERROR(MATCH({DTOP},$A${SR0}:$A${SR0 + NS - 1},0),$J${SR0 + 2}))', align=MID)
+put(ws, f"I{SR0 + 5}", "Drift base #", F_NOTE, FL_KEY)
+put(ws, f"J{SR0 + 5}", f'=IF({DBASE}="",$J${SR0 + 3},IFERROR(MATCH({DBASE},$A${SR0}:$A${SR0 + NS - 1},0),$J${SR0 + 3}))', align=MID)
 for k in range(NS):
     rr = SR0 + k
+    put(ws, f"H{rr}", f'=IF(A{rr}="","",IF(AND({k + 1}>=$J${SR0 + 4},{k + 1}<$J${SR0 + 5}),"Y","N"))', align=MID)
     put(ws, f"A{rr}", f'=IF({DSTART}="","",IFERROR({SD.at("Story", f"{DSTART}+{k}")}&"",""))', align=Alignment(horizontal="left"))
     put(ws, f"B{rr}", f'=IF(A{rr}="","",N({SD.at("Height", f"{DSTART}+{k}")})*$J${SR0 - 1})', fmt="0.000", align=MID)
     put(ws, f"C{rr}", f'=IF(A{rr}="","",SUM(B{rr}:B${SR0 + NS - 1}))', fmt="0.000", align=MID)
@@ -350,6 +360,7 @@ for k in range(NS):
 dv(ws, [f"G{SR0 + k}" for k in range(NS)])
 ST = lambda k: f"{q(S1)}$A${SR0 + k}"          # story name k (0 = top)
 INC = lambda k: f"{q(S1)}$G${SR0 + k}"         # include Y/N
+DRIFT_INC = lambda k: f'IF(AND({q(S1)}$G${SR0 + k}="Y",{q(S1)}$H${SR0 + k}="Y"),"Y","N")'   # drift checks: included and in drift range
 STORY_RNG = f"{q(S1)}$A${SR0}:$A${SR0 + NS - 1}"
 
 # A. periods and modal
@@ -434,7 +445,8 @@ rows_2 = [
     ("T_B (Method B, modal)", "={s1}{c}19", "0.000", "s", "Sheet 1"),
     ("Cap = factor × Ta (NOT applied for drift)", "={s1}{c}18", "0.000", "s", "Shown for information"),
     ("T used for DRIFT = T_B (no cap)", '=IF({c}6="","",{c}6)', "0.000", "s", "Sec. 208.5.10.3"),
-    ("Seismic weight W", "={s1}{c}22", "#,##0", "kN", "Sheet 1"),
+    ("Seismic weight W (DRIFT pattern range)", f"=SUMIFS({{s1}}$E${SR0}:$E${SR0 + NS - 1},{{s1}}$H${SR0}:$H${SR0 + NS - 1},\"Y\")", "#,##0", "kN",
+     "Σ weight of the stories in the drift pattern range (sheet 1, column H)"),
     ("V = Cv·I·W/(R·T)", f'=IF({{c}}8="","",{CV}*{IMP}*{{c}}9/({R_}*{{c}}8))', "#,##0", "kN", "Eq. 208-8"),
     ("Vmax = 2.5·Ca·I·W/R", f"=2.5*{CA}*{IMP}*{{c}}9/{R_}", "#,##0", "kN", "Eq. 208-9 – applies"),
     ("Vmin = 0.11·Ca·I·W – NOT applied for drift", f"=0.11*{CA}*{IMP}*{{c}}9", "#,##0", "kN", "Eq. 208-10 – waived (shown only)"),
@@ -460,10 +472,10 @@ status_cf(ws, "B20:C20")
 
 
 # ================================================================== story-table helper
-def story_cols(ws, r0):
+def story_cols(ws, r0, drift=False):
     for k in range(NS):
         put(ws, f"A{r0 + k}", f"={ST(k)}&\"\"", align=Alignment(horizontal="left"))
-        put(ws, f"B{r0 + k}", f'=IF(A{r0 + k}="","",{INC(k)})', align=MID)
+        put(ws, f"B{r0 + k}", f'=IF(A{r0 + k}="","",{DRIFT_INC(k) if drift else INC(k)})', align=MID)
     ws.conditional_formatting.add(f"A{r0}:N{r0 + NS - 1}", Rule(type="expression", formula=[f'$B{r0}="N"'], dxf=GREY_DXF))
 
 
@@ -557,7 +569,7 @@ status_cf(ws, "B14:C14")
 banner(ws, D0 - 3, "STORY TABLE", "A", "N")
 header(ws, D0 - 1, ["Story", "Include", "ELF X\ndrift", "DCR", "Status", "ELF Y\ndrift", "DCR", "Status",
                     "RS X\ndrift", "DCR", "Status", "RS Y\ndrift", "DCR", "Status"])
-story_cols(ws, D0)
+story_cols(ws, D0, drift=True)
 for k in range(NS):
     rr = D0 + k
     ok = f'OR($A{rr}="",$B{rr}<>"Y")'
