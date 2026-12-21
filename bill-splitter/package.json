@@ -1,0 +1,33 @@
+{
+  "name": "hatian",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Hatian: split bills with friends. Web prototype, packaged for iOS and Android with Capacitor.",
+  "type": "module",
+  "scripts": {
+    "dev": "http-server www -p 5600 -c-1",
+    "test": "node --test tests/*.test.mjs",
+    "icons": "capacitor-assets generate --iconBackgroundColor '#0F766E' --splashBackgroundColor '#F4F6F3'",
+    "cap:add": "cap add android && cap add ios",
+    "cap:sync": "cap sync",
+    "android": "cap sync android && cap open android",
+    "ios": "cap sync ios && cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/ios": "^9.2.0",
+    "@capacitor/preferences": "^9.0.2",
+    "@capacitor/share": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.0",
+    "http-server": "^14.1.1"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

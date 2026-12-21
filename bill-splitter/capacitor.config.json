@@ -1,0 +1,8 @@
+{
+  "appId": "com.example.hatian",
+  "appName": "Hatian",
+  "webDir": "www",
+  "backgroundColor": "#F4F6F3",
+  "ios": { "contentInset": "never" },
+  "android": { "allowMixedContent": false }
+}

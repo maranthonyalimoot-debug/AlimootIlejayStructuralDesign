@@ -1,0 +1,104 @@
+# Hatian: split bills
+
+A prototype bill-splitting app. "Hatian" (Filipino for "sharing out") is a working name.
+
+It's built as a plain HTML/CSS/JS web app, with no framework and no build step, so the same code runs in three places:
+
+1. **In a browser** as an installable, offline PWA.
+2. **On iPhone/iPad** through [Capacitor](https://capacitorjs.com), as an App Store app.
+3. **On Android** through Capacitor, as a Google Play app.
+
+## What it does (v0.1)
+
+- **People:** add names quickly. Recent names come back as one-tap chips. You are added automatically.
+- **Bill:** choose one of two modes.
+  - **One total:** split equally, by exact amounts, by %, or by shares.
+  - **By item:** enter each item, then tap faces to say who had it. Tap several faces to share an item. Items nobody is assigned to are shared by everyone, and a warning is shown.
+- **Service charge, tax, tip and discount:** presets such as 10% service and 12% VAT. Extras are shared in proportion to what each person ordered.
+- **Receipt check:** type the receipt's total and the app tells you whether yours matches.
+- **Settle up:** choose who paid (or several payers). The app works out the fewest payments needed, and you can mark each one as paid.
+- **Share:** one tap opens the phone's share sheet (or copies a clean text summary) for Messenger, Viber or WhatsApp.
+- **Private by design:** everything is saved on the device only. There is no sign-up and no server.
+- **Polish:** undo instead of confirmation dialogs, dark mode, safe-area aware, haptics in the native app, and the Android back button works.
+- **Exact money:** all amounts are handled in integer centavos, so the totals always add up exactly.
+
+## Project layout
+
+```
+bill-splitter/
+├── www/                  # the app (Capacitor's webDir)
+│   ├── index.html
+│   ├── css/app.css
+│   ├── js/app.js         # screens, events
+│   ├── js/split.js       # pure splitting math (unit-tested)
+│   ├── js/storage.js     # Capacitor Preferences, falling back to localStorage
+│   ├── js/native.js      # share, haptics, back button, with web fallbacks
+│   ├── sw.js             # offline cache (browser only)
+│   ├── privacy.html      # DRAFT privacy policy for store listings
+│   └── icons/
+├── assets/               # 1024px icon + splash sources for @capacitor/assets
+├── tests/split.test.mjs
+├── capacitor.config.json
+└── package.json
+```
+
+## Run it
+
+```bash
+cd bill-splitter
+npm install
+npm run dev      # http://localhost:5600
+npm test         # splitting math tests
+```
+
+## Getting to the App Store and Google Play
+
+### What you need
+
+| | Apple App Store | Google Play |
+|---|---|---|
+| Developer account | Apple Developer Program, US$99/year | Google Play Console, US$25 one-time |
+| Machine | A Mac with Xcode (required to build for iOS) | Any OS with Android Studio |
+| Tooling | Node **24+** (Capacitor 9 requires it), CocoaPods or SPM via Xcode | Node **24+**, Android SDK via Android Studio |
+
+### One-time setup
+
+1. **Choose the final name and app ID.** Check that the name is free in both stores. Then replace `com.example.hatian` in `capacitor.config.json` with a reverse-domain ID you own, for example `com.yourcompany.hatian`. **The app ID can't be changed after the first release.**
+2. Add the native projects:
+   ```bash
+   npm run cap:add          # creates android/ and ios/ (ios needs a Mac)
+   npm run icons            # generates every icon and splash size from assets/
+   ```
+   Commit the generated `android/` and `ios/` folders. They're part of the source from then on.
+3. Open and run them:
+   ```bash
+   npm run android          # opens Android Studio
+   npm run ios              # opens Xcode
+   ```
+4. After any web change, run `npx cap sync` to copy `www/` into the native projects.
+
+### Store listing checklist
+
+- [ ] **Privacy policy URL.** Fill in the bracketed parts of `www/privacy.html` and host it, for example on your existing Vercel site.
+- [ ] **Apple privacy label:** "Data Not Collected". **Google Data safety:** no data collected or shared. Both are true for v0.1.
+- [ ] **Screenshots:** iPhone 6.9" and 6.5", iPad if supported, and Android phone. Show the flow: people → items → settle up.
+- [ ] **Short description, full description, keywords:** for example bill splitter, split bill, hatian, KKB, ambagan, group expenses.
+- [ ] **Content rating questionnaire** (Play) and **age rating** (App Store). Both should come out as Everyone or 4+.
+- [ ] **Signing:** let Xcode manage iOS signing. For Android, use Play App Signing and keep the upload key safe.
+- [ ] **Internal testing first:** TestFlight on iOS, the Internal testing track on Play.
+- [ ] **Google Play, new personal accounts:** you must run a closed test with at least 12 testers for 14 days before production access is granted. Start this early.
+
+### Avoiding an App Store rejection (guideline 4.2, "minimum functionality")
+
+Apple rejects apps that feel like a website in a wrapper. This app is built to avoid that:
+
+- It works fully offline, ships every file inside the app and loads nothing remotely.
+- It uses the native share sheet, haptics and on-device storage.
+- It has no browser-like UI (no links out, no address-bar behaviour), and the status bar and notch are handled.
+
+Before submitting, also make sure the splash screen and icon are final and that nothing says "prototype" or "coming soon" in the build you send. The "Coming soon" card on the home screen should be removed or turned into a real feature first.
+
+## Roadmap
+
+- **Phase 2:** groups (trips, housemates) with running balances, debt simplification across many bills, history and search.
+- **Phase 3:** receipt scanning (OCR/AI) to fill items, GCash/Maya QR on each person, shareable links so friends can claim their own items, reminders. This needs a backend; Supabase fits, and the privacy policy and store labels must be updated then.
