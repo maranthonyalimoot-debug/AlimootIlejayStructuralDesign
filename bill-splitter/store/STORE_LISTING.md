@@ -24,7 +24,7 @@ Split by item, settle in a tap
 
 **Promotional text** (max 170, can be changed without a new release)
 ```
-Split dinner by item, add service charge and tip, and see exactly who pays whom. Start a group for trips and housemates. No sign-up, works offline.
+Scan a receipt, tap who had what, and see exactly who pays whom. Groups for trips and housemates, GCash reminders. No sign-up, works offline.
 ```
 
 **Keywords** (max 100, comma-separated, no spaces)
@@ -37,6 +37,7 @@ kkb,ambagan,hati,splitter,expense,group,trip,barkada,roommate,tip,owe,restaurant
 Hatian makes splitting the bill quick and fair, whether it's one dinner or a whole trip.
 
 SPLIT ANY BILL IN SECONDS
+• Scan the receipt and the items fill in by themselves. The photo is read on your phone and never uploaded
 • Enter one total and split it equally, by exact amounts, by percentage or by shares
 • Or go item by item: tap the faces of whoever had each dish, and tap several to share it
 • Add service charge, tax, tip and discounts. They're shared fairly, based on what each person ordered
@@ -47,12 +48,17 @@ SETTLE UP WITHOUT THE MATH
 • Hatian works out the fewest payments needed to settle everyone
 • Mark payments as done as people pay you back
 • Share a clean summary to your group chat in one tap
+• Add your GCash or Maya number or QR code so friends know where to pay
+• Send a friendly reminder to anyone who hasn't paid yet
 
 GROUPS FOR TRIPS AND HOUSEMATES
 • Start a group for a trip, a household or the barkada
 • Add expenses as you go, and leave out anyone who wasn't part of one
 • Running balances show who gets back money and who owes
 • Record full or partial payments, and balances update right away
+• Travelling abroad? Add expenses in yen, dollars or euros with your own exchange rate
+• Tag expenses by category and see where the money went
+• Search every split by person, item or note, and archive groups when the trip is over
 
 PRIVATE BY DESIGN
 • No sign-up and no account
@@ -64,7 +70,7 @@ Every amount is calculated to the centavo, so totals always add up exactly.
 
 **What's New** (first release)
 ```
-First release. Split bills by total or by item, settle up with the fewest payments, and keep running balances in groups.
+First release. Scan receipts, split by total or by item, settle up with the fewest payments, and keep running balances in groups.
 ```
 
 ## Google Play
@@ -76,7 +82,7 @@ Hatian: Split Bills
 
 **Short description** (max 80)
 ```
-Split bills by item or total, add tip and service charge, and settle up fast.
+Scan receipts, split by item, and settle up fast with GCash reminders.
 ```
 
 **Full description** (max 4000): use the App Store description above.

@@ -18,6 +18,14 @@ It's built as a plain HTML/CSS/JS web app, with no framework and no build step, 
 - **Receipt check:** type the receipt's total and the app tells you whether yours matches.
 - **Settle up:** choose who paid (or several payers). The app works out the fewest payments needed, and you can mark each one as paid.
 - **Groups:** for trips, housemates or the barkada. Members are set once, and each expense includes everyone by default (remove anyone who wasn't part of it). Balances carry across every expense, settle-up suggests the fewest payments, and you tap **Record** as each one is paid. Renaming someone updates every expense. You can share the balances to the group chat.
+- **Receipt scanning:** take or choose a photo, and the items, service charge and total fill in automatically. The text recognition (Tesseract) runs on the phone, works offline and uploads nothing. You then just tap who had what.
+- **Categories and notes** on each expense, with spending-by-category bars in groups.
+- **Search** across every split and group: names, items, notes and categories.
+- **Archive** a group when the trip is over. It moves to a folded "Archived" section on the home screen.
+- **Add a one-off split to a group** later. People are matched by name, and anyone new joins the group.
+- **Payment details:** your GCash/Maya number, other payment info and a QR code (Settings). They're added to shared summaries, and friends can scan the QR on your screen.
+- **Reminders:** a bell on each unpaid payment shares a polite, pre-written reminder that includes your payment details.
+- **Other currencies in groups:** for trips abroad, enter an expense in ¥, $ or € with your own exchange rate. Balances convert exactly, and an expense without a rate is flagged.
 - **Share:** one tap opens the phone's share sheet (or copies a clean text summary) for Messenger, Viber or WhatsApp.
 - **Private by design:** everything is saved on the device only. There is no sign-up and no server.
 - **Polish:** undo instead of confirmation dialogs, dark mode, safe-area aware, haptics in the native app, and the Android back button works.
@@ -34,6 +42,8 @@ bill-splitter/
 │   ├── js/split.js       # pure splitting math (unit-tested)
 │   ├── js/storage.js     # Capacitor Preferences, falling back to localStorage
 │   ├── js/native.js      # share, haptics, back button, with web fallbacks
+│   ├── js/receipt.js     # turns receipt text into items (unit-tested)
+│   ├── js/scan.js        # on-device OCR (loads www/vendor/tesseract)
 │   ├── sw.js             # offline cache (browser only)
 │   ├── privacy.html      # DRAFT privacy policy for store listings
 │   └── icons/
@@ -79,6 +89,16 @@ npm test         # splitting math tests
    npm run ios              # opens Xcode
    ```
 4. After any web change, run `npx cap sync` to copy `www/` into the native projects.
+5. **Camera permission text (iOS, required for receipt scanning).** In Xcode, add these to `ios/App/App/Info.plist`, or Apple rejects the build:
+   ```xml
+   <key>NSCameraUsageDescription</key>
+   <string>Hatian uses the camera to read receipts. Photos stay on your phone.</string>
+   <key>NSPhotoLibraryUsageDescription</key>
+   <string>Hatian lets you pick a receipt or QR code photo. Photos stay on your phone.</string>
+   ```
+   Android needs no extra setup.
+
+`npm install` also copies the OCR engine (about 11 MB) into `www/vendor/` (git-ignored). Run `npm run vendor` if that folder is ever missing.
 
 ### Store listing checklist
 
@@ -104,5 +124,6 @@ Before submitting, make sure the splash screen and icon are final. The "Coming s
 ## Roadmap
 
 - **Phase 2 (done):** groups with running balances and fewest-payments settle-up across expenses.
-- **Phase 2 follow-ups:** partial payments are done ("Record a different amount"). Still to do: search across expenses, archiving settled groups, and choosing a group when starting a one-off split.
-- **Phase 3:** receipt scanning (OCR/AI) to fill items, GCash/Maya QR on each person, shareable links so friends can claim their own items, reminders. This needs a backend; Supabase fits, and the privacy policy and store labels must be updated then.
+- **Phase 2 and its follow-ups (done):** partial payments, search, archiving, and adding a one-off split to a group.
+- **Phase 3 (done, all on-device):** receipt scanning, GCash/Maya details and QR, reminders, and other currencies in groups.
+- **Not built: shareable links** so friends can open a split on their own phones and claim their items. This needs a backend (Supabase fits). It would also change the privacy policy, the "Data Not Collected" store labels and the app's offline-only design, so it's a deliberate product decision rather than a missing piece.

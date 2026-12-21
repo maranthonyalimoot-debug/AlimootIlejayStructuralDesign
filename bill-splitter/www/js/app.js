@@ -1,15 +1,26 @@
-import { computeBill, groupBalances, toCents, formatMoney, CURRENCIES, transferKey } from './split.js';
+import { computeBill, groupBalances, byCategory, toCents, formatMoney, CURRENCIES, transferKey } from './split.js';
 import * as store from './storage.js';
 import * as native from './native.js';
 
 const APP_NAME = 'Hatian';
+const CATEGORIES = [
+  ['food', 'Food & drinks', '#C2410C'],
+  ['transport', 'Transport', '#2563EB'],
+  ['lodging', 'Lodging', '#7C3AED'],
+  ['groceries', 'Groceries', '#15803D'],
+  ['bills', 'Bills & utilities', '#B45309'],
+  ['fun', 'Activities', '#DB2777'],
+  ['shopping', 'Shopping', '#0E7490'],
+  ['other', 'Other', '#5D6A64'],
+];
+const cat = (k) => CATEGORIES.find((c) => c[0] === k) || CATEGORIES[CATEGORIES.length - 1];
 const COLORS = ['#0F766E', '#C2410C', '#7C3AED', '#2563EB', '#DB2777', '#B45309', '#15803D', '#DC2626', '#4F46E5', '#0E7490'];
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 const $settings = document.getElementById('settings');
 
 let state = { bills: [], groups: [], recent: [], settings: { currency: 'PHP', myName: 'Me' } };
-const ui = { extrasOpen: false, expanded: {}, lastRoute: '' };
+const ui = { extrasOpen: false, expanded: {}, lastRoute: '', search: false, query: '' };
 
 // ---------- helpers ----------
 const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
@@ -42,9 +53,25 @@ const I = {
   chev: '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
   arrow: '<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
   people: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16 4.8a3.2 3.2 0 010 6.4M18 14.8c1.9.7 3 2.6 3 5.2"/></svg>',
+  camera: '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  bell: '<svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0112 0v5l2 2H4zM10 20.5a2 2 0 004 0"/></svg>',
+  search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
+  archive: '<svg viewBox="0 0 24 24"><path d="M3 5h18v4H3zM5 9v10h14V9M10 13h4"/></svg>',
+  qr: '<svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18h2v2M18 18h2v2h-2z"/></svg>',
+  copy: '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/></svg>',
   receipt: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3"/></svg>',
   warn: '<svg viewBox="0 0 24 24"><path d="M12 4l9 16H3zM12 10v4M12 17.5v.01"/></svg>',
 };
+
+const isMe = (p) => !!p && (p.me || p.name === state.settings.myName);
+const pay = () => state.settings.pay || {};
+function payInfo() {
+  const p = pay();
+  return [p.gcash && `GCash ${p.gcash}`, p.maya && `Maya ${p.maya}`, p.other].filter(Boolean).join(' · ');
+}
+function rateFor(g, b) {
+  return !g || b.currency === g.currency ? 1 : Number(b.rate) || 0;
+}
 
 function persist(b) {
   if (b) b.updatedAt = Date.now();
@@ -67,6 +94,20 @@ function toast(text, undo) {
 }
 function hideToast() {
   $toast.classList.remove('show');
+}
+
+// ---------- progress overlay ----------
+const $busy = document.createElement('div');
+$busy.className = 'busy';
+$busy.setAttribute('role', 'status');
+$busy.setAttribute('aria-live', 'polite');
+document.body.append($busy);
+function showProgress(fraction, label) {
+  $busy.innerHTML = `<div class="busy-card"><strong>${esc(label)}</strong><div class="progress"><span style="width:${Math.round(fraction * 100)}%"></span></div><small>Your photo stays on this phone.</small></div>`;
+  $busy.classList.add('show');
+}
+function hideProgress() {
+  $busy.classList.remove('show');
 }
 
 // ---------- routing ----------
@@ -195,6 +236,50 @@ function restore(copy) {
 const actions = {
   'new-bill': () => newBill(),
   'new-group': () => newGroup(),
+  category: (el, b) => {
+    b.category = b.category === el.dataset.cat ? '' : el.dataset.cat;
+    native.tap();
+    persist(b);
+    render();
+  },
+  'toggle-search': () => {
+    ui.search = !ui.search;
+    ui.query = '';
+    render();
+    if (ui.search) $app.querySelector('#search')?.focus();
+  },
+  'archive-group': () => {
+    const g = findGroup(route().gid);
+    g.archived = !g.archived;
+    persist();
+    if (g.archived) {
+      go('');
+      toast(`Archived “${groupTitle(g)}”`, () => {
+        g.archived = false;
+        persist();
+        render();
+      });
+    } else render();
+  },
+  'move-to-group': (el, b) => openMoveSheet(b),
+  remind: async (el) => {
+    const r = route();
+    const b = r.id ? findBill(r.id) : null;
+    const g = r.gid ? findGroup(r.gid) : null;
+    const list = (g || b).people;
+    const nm = (id) => list.find((p) => p.id === id)?.name || '';
+    const to = list.find((p) => p.id === el.dataset.to);
+    const amount = money(Number(el.dataset.amount), g || b);
+    const what = g ? groupTitle(g) : billTitle(b);
+    const how = isMe(to) && payInfo() ? ` You can send it via ${payInfo()}.` : '';
+    const text = `Hi ${nm(el.dataset.from)}! Friendly reminder for ${what}: ${amount} to ${to.name}.${how} Thank you!`;
+    const res = await native.share({ title: 'Reminder', text });
+    if (res === 'copied') toast('Reminder copied. Paste it in a chat');
+  },
+  'show-qr': () => openQr(),
+  'copy-pay': async () => {
+    if (await native.copy(payInfo())) toast('Payment details copied');
+  },
   'open-group': (el) => {
     ui.membersOpen = false;
     go(`g/${el.dataset.id}`);
@@ -442,6 +527,12 @@ function onInput(e) {
   const field = el.dataset.field;
   if (!field) return;
   if (field === 'new-person' || field === 'new-member') return;
+  if (field === 'search') {
+    ui.query = el.value;
+    const box = $app.querySelector('#search-results');
+    if (box) box.innerHTML = searchResults(ui.query);
+    return;
+  }
   if (field === 'group-name' || field === 'member-name') {
     const g = findGroup(route().gid);
     if (!g) return;
@@ -490,6 +581,12 @@ function onInput(e) {
       b.extras[key] = ['tipAmount', 'discount'].includes(key) ? toCents(el.value) : parseFloat(el.value) || 0;
       break;
     }
+    case 'rate':
+      b.rate = parseFloat(String(el.value).replace(/,/g, '')) || 0;
+      break;
+    case 'note':
+      b.note = el.value.slice(0, 200);
+      break;
     case 'receipt':
       b.receiptTotal = toCents(el.value);
       break;
@@ -508,6 +605,7 @@ function onInput(e) {
 
 function onKey(e) {
   const el = e.target;
+  if (e.key === 'Escape' && el.id === 'search') return actions['toggle-search']();
   if (e.key !== 'Enter') return;
   if (el.id === 'new-member') {
     e.preventDefault();
@@ -585,8 +683,7 @@ function facesHtml(list) {
 
 function homeView() {
   const oneOff = state.bills.filter((b) => !b.groupId);
-  const groups = state.groups
-    .map((g) => {
+  const groupRow = (g) => {
       const gb = groupBills(g);
       const r = groupBalances(g, gb);
       const open = r.transfers.reduce((a, t) => a + t.amount, 0);
@@ -602,8 +699,9 @@ function homeView() {
           <span class="bill-amt"><strong>${money(r.spent, g)}</strong>${status}</span>
         </button>
       </li>`;
-    })
-    .join('');
+  };
+  const groups = state.groups.filter((g) => !g.archived).map(groupRow).join('');
+  const archived = state.groups.filter((g) => g.archived);
   const list = oneOff
     .map((b) => {
       const r = computeBill(b);
@@ -617,7 +715,7 @@ function homeView() {
       return `<li class="bill-row">
         <button type="button" class="bill-open" data-action="open-bill" data-id="${b.id}">
           ${facesHtml(b.people)}
-          <span class="bill-meta"><strong>${esc(billTitle(b))}</strong><small>${dateLabel(b.createdAt)} · ${b.people.length} people</small></span>
+          <span class="bill-meta"><strong>${esc(billTitle(b))}</strong><small>${b.category ? `${cat(b.category)[1]} · ` : ''}${dateLabel(b.createdAt)} · ${b.people.length} people</small></span>
           <span class="bill-amt"><strong>${money(r.grandTotal, b)}</strong>${status}</span>
         </button>
         <button type="button" class="icon-btn ghost" data-action="delete-bill" data-id="${b.id}" aria-label="Delete ${esc(billTitle(b))}">${I.trash}</button>
@@ -625,15 +723,27 @@ function homeView() {
     })
     .join('');
 
+  const hasAny = state.bills.length || state.groups.length;
+  if (ui.search) {
+    return `<header class="topbar home-top search-top">
+        <label class="search-box">${I.search}<input id="search" data-field="search" type="search" value="${esc(ui.query)}" placeholder="Search names, items, notes" autocomplete="off" enterkeyhint="search"></label>
+        <button type="button" class="btn text" data-action="toggle-search">Cancel</button>
+      </header>
+      <main class="screen"><div id="search-results">${searchResults(ui.query)}</div></main>`;
+  }
   return `<header class="topbar home-top">
       <div class="brand"><span class="logo" aria-hidden="true">${I.receipt}</span>${APP_NAME}</div>
-      <button type="button" class="icon-btn" data-action="settings" aria-label="Settings">${I.gear}</button>
+      <span class="top-actions">
+        ${hasAny ? `<button type="button" class="icon-btn" data-action="toggle-search" aria-label="Search">${I.search}</button>` : ''}
+        <button type="button" class="icon-btn" data-action="settings" aria-label="Settings">${I.gear}</button>
+      </span>
     </header>
     <main class="screen">
       ${
-        state.bills.length || state.groups.length
+        hasAny
           ? `${groups ? `<section><h2 class="section-title">Groups</h2><ul class="bill-list">${groups}</ul></section>` : ''}
-             ${list ? `<section><h2 class="section-title">${groups ? 'One-off splits' : 'Your splits'}</h2><ul class="bill-list">${list}</ul></section>` : ''}`
+             ${list ? `<section><h2 class="section-title">${groups ? 'One-off splits' : 'Your splits'}</h2><ul class="bill-list">${list}</ul></section>` : ''}
+             ${archived.length ? `<details class="members archived"><summary><span class="section-title">Archived groups · ${archived.length}</span>${I.chev}</summary><ul class="bill-list">${archived.map(groupRow).join('')}</ul></details>` : ''}`
           : `<section class="hero">
               <div class="hero-art" aria-hidden="true">
                 <span class="av lg" style="--c:${COLORS[0]}">A</span><span class="av lg" style="--c:${COLORS[1]}">B</span><span class="av lg" style="--c:${COLORS[2]}">C</span>
@@ -676,7 +786,9 @@ function groupView(g) {
 
   const body = setup
     ? `<h1 class="q">Who's in this group?</h1>${members}<p class="hint">${few ? 'Add everyone who shares costs: travel buddies, housemates, the barkada.' : 'You can add more people later. Next, add the first expense.'}</p>`
-    : `<section class="card total-card">
+    : `${g.archived ? `<p class="banner info">${I.archive}<span>This group is archived. <button type="button" class="link" data-action="archive-group">Unarchive</button></span></p>` : ''}
+      ${r.unconverted.length ? `<p class="banner">${I.warn}<span>${r.unconverted.length} expense${r.unconverted.length > 1 ? 's need' : ' needs'} an exchange rate before it counts. Open it and enter the rate.</span></p>` : ''}
+      <section class="card total-card">
         <small>Total spent</small><div class="grand">${money(r.spent, g)}</div>
         <dl><div><dt>${bills.length} expense${bills.length === 1 ? '' : 's'} · ${g.people.length} people</dt><dd>${r.transfers.length ? `${r.transfers.length} payment${r.transfers.length === 1 ? '' : 's'} to settle` : bills.length ? 'All settled' : ''}</dd></div></dl>
       </section>
@@ -689,9 +801,10 @@ function groupView(g) {
                   .map((t) => `<li>
                 <span class="pair">${avatar(pp(t.from), 'sm')}<span class="arrow">${I.arrow}</span>${avatar(pp(t.to), 'sm')}</span>
                 <span class="who"><span class="line"><strong>${name(t.from)}</strong> pays ${name(t.to)}</span><b>${money(t.amount, g)}</b></span>
+                <button type="button" class="icon-btn ghost sm" data-action="remind" data-from="${t.from}" data-to="${t.to}" data-amount="${t.amount}" aria-label="Send ${name(t.from)} a reminder">${I.bell}</button>
                 <button type="button" class="btn small outline" data-action="record-payment" data-from="${t.from}" data-to="${t.to}" data-amount="${t.amount}">Record</button>
               </li>`)
-                  .join('')}</ul><small class="muted">Tap Record when someone pays the full amount.</small>
+                  .join('')}</ul>${payCard(r.transfers.some((t) => isMe(pp(t.to))))}<small class="muted">Tap Record when someone pays the full amount.</small>
                 <button type="button" class="btn text record-other" data-action="other-payment">${I.plus}Record a different amount</button>`
               : `<p class="banner ok">${I.check}<span>Everyone is settled up.</span></p>`
           }</section>
@@ -707,8 +820,16 @@ function groupView(g) {
                 const br = computeBill(b);
                 const payers = br.perPerson.filter((x) => x.paid).map((x) => esc(x.name));
                 return `<li class="bill-row"><button type="button" class="bill-open" data-action="open-bill" data-id="${b.id}">
-                  <span class="bill-meta"><strong>${esc(billTitle(b))}</strong><small>${dateLabel(b.createdAt)} · ${payers.length ? `${payers.join(', ')} paid` : 'nobody paid yet'}</small></span>
-                  <span class="bill-amt"><strong>${money(br.grandTotal, b)}</strong><small class="muted">${b.people.length < g.people.length ? `${b.people.length} of ${g.people.length} people` : 'everyone'}</small></span>
+                  <span class="bill-meta"><strong>${esc(billTitle(b))}</strong><small>${b.category ? `${cat(b.category)[1]} · ` : ''}${dateLabel(b.createdAt)} · ${payers.length ? `${payers.join(', ')} paid` : 'nobody paid yet'}</small></span>
+                  <span class="bill-amt"><strong>${money(br.grandTotal, b)}</strong><small class="${rateFor(g, b) ? 'muted' : 'warn-text'}">${
+                    b.currency !== g.currency
+                      ? rateFor(g, b)
+                        ? `≈ ${money(Math.round(br.grandTotal * rateFor(g, b)), g)}`
+                        : 'needs a rate'
+                      : b.people.length < g.people.length
+                        ? `${b.people.length} of ${g.people.length} people`
+                        : 'everyone'
+                  }</small></span>
                 </button></li>`;
               })
               .join('')}</ul></section>`
@@ -724,8 +845,12 @@ function groupView(g) {
               .join('')}</ul></section>`
           : ''
       }
+      ${categoryBars(g, bills)}
       <details class="members" ${ui.membersOpen ? 'open' : ''}><summary><span class="section-title">Members · ${g.people.length}</span>${I.chev}</summary>${members}</details>
-      <button type="button" class="btn text danger" data-action="delete-group">${I.trash}Delete this group</button>`;
+      <div class="row-actions">
+        <button type="button" class="btn text" data-action="archive-group">${I.archive}${g.archived ? 'Unarchive' : 'Archive'}</button>
+        <button type="button" class="btn text danger" data-action="delete-group">${I.trash}Delete</button>
+      </div>`;
 
   return `<header class="topbar">
       <button type="button" class="icon-btn" data-action="home" aria-label="Back to home">${I.back}</button>
@@ -736,6 +861,58 @@ function groupView(g) {
       ${setup ? '' : `<button type="button" class="icon-btn" data-action="share-group" aria-label="Share balances">${I.share}</button>`}
       <button type="button" class="btn primary grow" data-action="group-bill" ${few ? 'disabled' : ''}>${I.plus}Add expense</button>
     </footer>`;
+}
+
+function payCard(show) {
+  if (!show) return '';
+  const p = pay();
+  if (!payInfo() && !p.qr) {
+    return `<p class="pay-card hint-card">${I.qr}<span>Add your GCash or Maya number in <button type="button" class="link" data-action="settings">Settings</button> so friends know where to send money.</span></p>`;
+  }
+  return `<div class="pay-card card">
+    <span><strong>How to pay you</strong><small>${esc(payInfo() || 'Your QR code')}</small></span>
+    <span class="pay-btns">
+      ${p.qr ? `<button type="button" class="btn small outline" data-action="show-qr">${I.qr}QR</button>` : ''}
+      ${payInfo() ? `<button type="button" class="btn small outline" data-action="copy-pay" aria-label="Copy payment details">${I.copy}Copy</button>` : ''}
+    </span>
+  </div>`;
+}
+
+function categoryBars(g, bills) {
+  if (bills.length < 2) return '';
+  const rows = byCategory(bills, (b, c) => Math.round(c * rateFor(g, b)));
+  if (rows.length < 2 && rows[0]?.key === 'other') return '';
+  const max = rows[0]?.amount || 1;
+  return `<section><h2 class="section-title">Spending by category</h2><ul class="cat-bars card">${rows
+    .map(({ key, amount }) => {
+      const [, label, color] = cat(key);
+      return `<li><span class="cl">${label}</span><span class="bar"><i style="width:${Math.max(2, (amount / max) * 100)}%;background:${color}"></i></span><span class="ca">${money(amount, g)}</span></li>`;
+    })
+    .join('')}</ul></section>`;
+}
+
+function searchResults(q) {
+  const t = q.trim().toLowerCase();
+  if (!t) return '<p class="hint">Search for a person, an item, a note or a category.</p>';
+  const has = (...xs) => xs.some((x) => String(x || '').toLowerCase().includes(t));
+  const rows = [];
+  for (const g of state.groups) {
+    if (has(g.name, ...g.people.map((p) => p.name))) {
+      rows.push(`<li class="bill-row"><button type="button" class="bill-open" data-action="open-group" data-id="${g.id}">
+        <span class="bill-meta"><strong>${esc(groupTitle(g))}</strong><small>Group · ${esc(g.people.map((p) => p.name).join(', '))}</small></span></button></li>`);
+    }
+  }
+  for (const b of state.bills) {
+    const items = b.items.filter((i) => has(i.name)).map((i) => i.name);
+    if (has(b.title, billTitle(b), b.note, b.category && cat(b.category)[1], ...b.people.map((p) => p.name)) || items.length) {
+      const g = groupOf(b);
+      const ctx = [g ? `in ${groupTitle(g)}` : dateLabel(b.createdAt), items.length ? items.slice(0, 2).join(', ') : b.note].filter(Boolean);
+      rows.push(`<li class="bill-row"><button type="button" class="bill-open" data-action="open-bill" data-id="${b.id}">
+        <span class="bill-meta"><strong>${esc(billTitle(b))}</strong><small>${esc(ctx.join(' · '))}</small></span>
+        <span class="bill-amt"><strong>${money(computeBill(b).grandTotal, b)}</strong></span></button></li>`);
+    }
+  }
+  return rows.length ? `<ul class="bill-list">${rows.join('')}</ul>` : `<p class="hint">Nothing matches “${esc(q)}”.</p>`;
 }
 
 function groupShareText(g) {
@@ -752,6 +929,8 @@ function groupShareText(g) {
   if (r.transfers.length) {
     lines.push('', 'To settle up:');
     r.transfers.forEach((t) => lines.push(`• ${nm(t.from)} → ${nm(t.to)}: ${m(t.amount)}`));
+    const me = g.people.find(isMe);
+    if (me && payInfo() && r.transfers.some((t) => t.to === me.id)) lines.push('', `Pay ${me.name}: ${payInfo()}`);
   } else lines.push('', 'Everyone is settled up.');
   lines.push('', `Split with ${APP_NAME}`);
   return lines.join('\n');
@@ -832,6 +1011,7 @@ function moneyInput(attrs, value, cur, cls = '') {
 
 function billStepView(b) {
   const cur = b.currency;
+  const g = groupOf(b);
   let main;
   if (b.mode === 'total') {
     const rows =
@@ -851,9 +1031,7 @@ function billStepView(b) {
     main = `<section class="card">
         <label class="field-label" for="total-input">Bill amount</label>
         <div class="big-money">
-          <select data-field="currency" aria-label="Currency" ${b.groupId ? 'disabled' : ''}>${Object.keys(CURRENCIES)
-            .map((c) => `<option value="${c}" ${c === cur ? 'selected' : ''}>${CURRENCIES[c].symbol} ${c}</option>`)
-            .join('')}</select>
+          <span class="sym">${esc(CURRENCIES[cur]?.symbol || '')}</span>
           <input id="total-input" data-field="total" value="${esc(centsToInput(b.total))}" inputmode="decimal" placeholder="0.00" autocomplete="off" ${b.total ? '' : 'autofocus'}>
         </div>
         <span class="field-label">Split it</span>
@@ -878,17 +1056,38 @@ function billStepView(b) {
       <div class="items-sub" data-live="items-sub"></div>`;
   }
 
-  return `${segmented(
-    [
-      ['total', 'One total'],
-      ['items', 'By item'],
-    ],
-    b.mode,
-    'mode',
-    'mode'
-  )}
+  const curRow = `<div class="cur-row">
+      <label class="btn outline scan-btn">${I.camera}Scan receipt<input type="file" accept="image/*" data-scan hidden></label>
+      <label class="cur"><span class="sr-only">Currency</span><select data-field="currency" aria-label="Currency">${Object.keys(CURRENCIES)
+        .map((c) => `<option value="${c}" ${c === cur ? 'selected' : ''}>${CURRENCIES[c].symbol} ${c}</option>`)
+        .join('')}</select></label>
+    </div>
+    ${
+      g && cur !== g.currency
+        ? `<label class="rate card"><span>Exchange rate: 1 ${cur} =</span><input data-field="rate" value="${esc(b.rate || '')}" inputmode="decimal" placeholder="0.00" aria-label="Exchange rate"><span>${g.currency}</span></label>`
+        : ''
+    }`;
+  const details = `<section class="card details">
+      <span class="field-label">Category</span>
+      <div class="chips cats">${CATEGORIES.map(
+        ([k, l, c]) => `<button type="button" class="chip cat ${b.category === k ? 'on' : ''}" style="--cc:${c}" data-action="category" data-cat="${k}" aria-pressed="${b.category === k}"><i></i>${l}</button>`
+      ).join('')}</div>
+      <label class="field-label" for="note">Note</label>
+      <input id="note" data-field="note" value="${esc(b.note || '')}" placeholder="Optional, e.g. Paid with Ana's card" maxlength="200" autocomplete="off">
+    </section>`;
+  return `${curRow}
+    ${segmented(
+      [
+        ['total', 'One total'],
+        ['items', 'By item'],
+      ],
+      b.mode,
+      'mode',
+      'mode'
+    )}
     ${main}
-    ${extrasView(b)}`;
+    ${extrasView(b)}
+    ${details}`;
 }
 
 function itemInner(b, it) {
@@ -978,7 +1177,8 @@ function settleView(b) {
         : `<section>
       <h2 class="section-title">Settle up</h2>
       <div data-live="transfers"></div>
-    </section>`
+    </section>
+    ${state.groups.some((x) => !x.archived) ? `<button type="button" class="btn outline block" data-action="move-to-group">${I.people}Add to a group</button>` : ''}`
     }
     <section>
       <h2 class="section-title">Everyone's share</h2>
@@ -1001,7 +1201,9 @@ function live(b) {
   }
 
   if (step === 'bill') {
-    parts.footer = `<div class="foot-info"><small>Total</small><strong>${m(r.grandTotal)}</strong></div>
+    const gg = groupOf(b);
+    const conv = gg && b.currency !== gg.currency && rateFor(gg, b) ? ` ≈ ${money(Math.round(r.grandTotal * rateFor(gg, b)), gg)}` : '';
+    parts.footer = `<div class="foot-info"><small>Total${conv}</small><strong>${m(r.grandTotal)}</strong></div>
       <button type="button" class="btn primary" data-action="go-step" data-step="settle" ${r.grandTotal ? '' : 'disabled'}>See who owes${I.arrow}</button>`;
     if (b.mode === 'total') {
       const s = b.totalSplit;
@@ -1077,10 +1279,12 @@ function live(b) {
             return `<li class="${paid ? 'paid' : ''}">
               <span class="pair">${avatar(from, 'sm')}<span class="arrow">${I.arrow}</span>${avatar(to, 'sm')}</span>
               <span class="who"><span class="line"><strong>${esc(from.name)}</strong> pays ${esc(to.name)}</span><b>${m(t.amount)}</b></span>
+              ${paid ? '' : `<button type="button" class="icon-btn ghost sm" data-action="remind" data-from="${t.from}" data-to="${t.to}" data-amount="${t.amount}" aria-label="Send ${esc(from.name)} a reminder">${I.bell}</button>`}
               <button type="button" class="btn small ${paid ? 'ok' : 'outline'}" data-action="mark-paid" data-key="${k}" aria-pressed="${paid}">${paid ? I.check + 'Paid' : 'Mark paid'}</button>
             </li>`;
           })
           .join('')}</ul>
+        ${payCard(r.transfers.some((t) => !b.settled[transferKey(t)] && isMe(person(b, t.to))))}
         <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${r.transfers.length}" aria-valuenow="${done}"><span style="width:${(done / r.transfers.length) * 100}%"></span></div>
         <small class="muted">${done === r.transfers.length ? 'All settled' : `${done} of ${r.transfers.length} paid`}</small>`;
     parts.shares = r.perPerson
@@ -1129,7 +1333,10 @@ function shareText(b) {
       const done = b.settled[transferKey(t)] ? ' ✓ paid' : '';
       lines.push(`• ${person(b, t.from).name} → ${person(b, t.to).name}: ${m(t.amount)}${done}`);
     });
+    const me = b.people.find(isMe);
+    if (me && payInfo() && r.transfers.some((t) => t.to === me.id)) lines.push('', `Pay ${me.name}: ${payInfo()}`);
   }
+  if (b.note) lines.push('', `Note: ${b.note}`);
   lines.push('', `Split with ${APP_NAME}`);
   return lines.join('\n');
 }
@@ -1177,10 +1384,128 @@ function openPaymentSheet(g) {
     });
   };
   $settings.onclose = null;
+  $settings.onclick = (e) => {
+    if (e.target === $settings) $settings.close();
+  };
   $settings.showModal();
   const amt = $settings.querySelector('#p-amt');
   amt.focus();
   amt.select();
+}
+
+function openMoveSheet(b) {
+  const groups = state.groups.filter((g) => !g.archived);
+  $settings.innerHTML = `<div class="sheet">
+    <h2>Add to a group</h2>
+    <p class="muted small">People are matched by name. Anyone not in the group yet is added to it.</p>
+    <ul class="bill-list">${groups
+      .map((g) => `<li class="bill-row"><button type="button" class="bill-open" data-move="${g.id}">${facesHtml(g.people)}<span class="bill-meta"><strong>${esc(groupTitle(g))}</strong><small>${g.people.length} people</small></span></button></li>`)
+      .join('')}</ul>
+    <div class="sheet-actions"><span></span><button type="button" class="btn text" data-close>Cancel</button></div>
+  </div>`;
+  $settings.onclick = (e) => {
+    if (e.target === $settings || e.target.closest('[data-close]')) return $settings.close();
+    const btn = e.target.closest('[data-move]');
+    if (!btn) return;
+    const g = findGroup(btn.dataset.move);
+    const bCopy = snapshot(b);
+    const gCopy = JSON.parse(JSON.stringify(g));
+    moveToGroup(b, g);
+    $settings.close();
+    go(`g/${g.id}`);
+    toast(`Added to ${groupTitle(g)}`, () => {
+      Object.assign(g, gCopy);
+      restore(bCopy);
+      go(`b/${bCopy.id}/settle`);
+    });
+  };
+  $settings.onclose = () => ($settings.onclick = null);
+  $settings.showModal();
+}
+
+function moveToGroup(b, g) {
+  const map = {};
+  for (const p of b.people) {
+    let gp = g.people.find((x) => x.name.toLowerCase() === p.name.toLowerCase()) || (isMe(p) && g.people.find(isMe));
+    if (!gp) {
+      gp = { id: uid(), name: p.name, color: nextColor(g.people) };
+      g.people.push(gp);
+    }
+    map[p.id] = gp.id;
+  }
+  const mid = (id) => map[id] || id;
+  const remap = (obj) => Object.fromEntries(Object.entries(obj || {}).map(([k, v]) => [mid(k), v]));
+  b.people = b.people.map((p) => ({ ...g.people.find((x) => x.id === map[p.id]) }));
+  b.items.forEach((it) => (it.people = it.people.map(mid)));
+  b.paidBy = mid(b.paidBy);
+  b.paid = remap(b.paid);
+  b.weights = remap(b.weights);
+  b.exact = remap(b.exact);
+  b.settled = {};
+  b.groupId = g.id;
+  persist(b);
+}
+
+function openQr() {
+  const me = state.settings.myName || 'me';
+  $settings.innerHTML = `<div class="sheet qr-sheet">
+    <h2>Scan to pay ${esc(me)}</h2>
+    <img src="${pay().qr}" alt="Payment QR code">
+    ${payInfo() ? `<p>${esc(payInfo())}</p>` : ''}
+    <button type="button" class="btn primary block" data-close>Done</button>
+  </div>`;
+  $settings.onclick = (e) => {
+    if (e.target === $settings || e.target.closest('[data-close]')) $settings.close();
+  };
+  $settings.onclose = () => ($settings.onclick = null);
+  $settings.showModal();
+}
+
+/** Shrink a QR photo so it stays small in storage. */
+function readQr(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, 700 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * scale);
+      c.height = Math.round(img.height * scale);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src);
+      resolve(c.toDataURL('image/jpeg', 0.88));
+    };
+    img.onerror = reject;
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+async function onScan(input) {
+  const file = input.files?.[0];
+  input.value = '';
+  const b = findBill(route().id);
+  if (!file || !b) return;
+  showProgress(0, 'Getting ready');
+  try {
+    const { scanReceipt } = await import('./scan.js');
+    const res = await scanReceipt(file, showProgress);
+    hideProgress();
+    if (!res.items.length) return toast('No items found. Try a flat, well-lit photo');
+    const copy = snapshot(b);
+    b.mode = 'items';
+    b.items = b.items.filter((i) => i.name || i.price);
+    res.items.forEach((it) => b.items.push({ id: uid(), name: it.name, price: it.price, people: [] }));
+    if (res.total) b.receiptTotal = res.total;
+    if (res.servicePct && !b.extras.servicePct) b.extras.servicePct = res.servicePct;
+    if (!b.category) b.category = 'food';
+    ui.extrasOpen = !!(res.total || res.servicePct);
+    persist(b);
+    render();
+    toast(`Added ${res.items.length} items. Check them against the receipt`, () => restore(copy));
+  } catch (err) {
+    hideProgress();
+    console.error(err);
+    toast('Could not read that photo. Please try again');
+  }
 }
 
 function openSettings() {
@@ -1190,7 +1515,21 @@ function openSettings() {
     <input id="s-name" value="${esc(state.settings.myName)}" maxlength="40" autocapitalize="words">
     <label class="field-label" for="s-cur">Default currency</label>
     <select id="s-cur">${Object.keys(CURRENCIES).map((c) => `<option value="${c}" ${c === state.settings.currency ? 'selected' : ''}>${CURRENCIES[c].symbol} ${c}</option>`).join('')}</select>
-    <p class="muted small">Your splits are saved only on this device. Nothing is uploaded.</p>
+    <h3>How friends pay you</h3>
+    <p class="muted small">Added to shared summaries and reminders when money is owed to you.</p>
+    <label class="field-label" for="s-gcash">GCash number</label>
+    <input id="s-gcash" value="${esc(pay().gcash || '')}" inputmode="tel" autocomplete="off" placeholder="0917 123 4567" maxlength="20">
+    <label class="field-label" for="s-maya">Maya number</label>
+    <input id="s-maya" value="${esc(pay().maya || '')}" inputmode="tel" autocomplete="off" placeholder="0917 123 4567" maxlength="20">
+    <label class="field-label" for="s-other">Other (bank, etc.)</label>
+    <input id="s-other" value="${esc(pay().other || '')}" autocomplete="off" placeholder="e.g. BPI 1234 5678 90" maxlength="60">
+    <span class="field-label">Payment QR code</span>
+    <div class="qr-row">
+      ${pay().qr ? `<img src="${pay().qr}" alt="Your QR code" id="s-qr-img">` : '<span class="muted small" id="s-qr-img">None yet</span>'}
+      <label class="btn small outline">${I.qr}${pay().qr ? 'Change' : 'Add from photos'}<input type="file" accept="image/*" id="s-qr" hidden></label>
+      ${pay().qr ? '<button type="button" class="btn small text" id="s-qr-rm">Remove</button>' : ''}
+    </div>
+    <p class="muted small about">${APP_NAME} 1.0 · Everything is saved only on this device. Nothing is uploaded, and receipt photos are read on your phone.</p>
     <div class="sheet-actions">
       <button type="button" class="btn text danger" id="s-clear">Delete everything</button>
       <button class="btn primary" value="save">Save</button>
@@ -1211,8 +1550,40 @@ function openSettings() {
       render();
     });
   };
+  let qr = pay().qr || '';
+  $settings.querySelector('#s-qr').onchange = async (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    try {
+      qr = await readQr(f);
+      const old = $settings.querySelector('#s-qr-img');
+      const img = document.createElement('img');
+      img.src = qr;
+      img.alt = 'Your QR code';
+      img.id = 's-qr-img';
+      old.replaceWith(img);
+    } catch {
+      toast('Could not open that image');
+    }
+  };
+  const rm = $settings.querySelector('#s-qr-rm');
+  if (rm) rm.onclick = () => {
+    qr = '';
+    $settings.querySelector('#s-qr-img').outerHTML = '<span class="muted small" id="s-qr-img">Removed</span>';
+    rm.remove();
+  };
+  $settings.onclick = (e) => {
+    if (e.target === $settings) $settings.close();
+  };
   $settings.onclose = () => {
+    $settings.onclick = null;
     if ($settings.returnValue !== 'save') return;
+    state.settings.pay = {
+      gcash: $settings.querySelector('#s-gcash').value.trim(),
+      maya: $settings.querySelector('#s-maya').value.trim(),
+      other: $settings.querySelector('#s-other').value.trim(),
+      qr,
+    };
     state.settings.myName = $settings.querySelector('#s-name').value.trim() || 'Me';
     state.settings.currency = $settings.querySelector('#s-cur').value;
     persist();
@@ -1221,9 +1592,7 @@ function openSettings() {
   $settings.returnValue = '';
   $settings.showModal();
 }
-$settings.addEventListener('click', (e) => {
-  if (e.target === $settings) $settings.close();
-});
+
 
 // ---------- wiring ----------
 $app.addEventListener('click', (e) => {
@@ -1233,7 +1602,10 @@ $app.addEventListener('click', (e) => {
   actions[el.dataset.action]?.(el, b);
 });
 $app.addEventListener('input', onInput);
-$app.addEventListener('change', (e) => e.target.tagName === 'SELECT' && onInput(e));
+$app.addEventListener('change', (e) => {
+  if (e.target.matches('input[data-scan]')) return onScan(e.target);
+  if (e.target.tagName === 'SELECT') onInput(e);
+});
 $app.addEventListener('keydown', onKey);
 $app.addEventListener('focusout', onBlur);
 $app.addEventListener('toggle', (e) => e.target.matches?.('.members') && (ui.membersOpen = e.target.open), true);

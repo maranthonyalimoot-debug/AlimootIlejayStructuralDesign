@@ -252,18 +252,47 @@ export function formatMoney(cents, currency = 'PHP') {
 export function groupBalances(group, bills) {
   const net = Object.fromEntries(group.people.map((p) => [p.id, 0]));
   let spent = 0;
+  const unconverted = [];
   for (const b of bills) {
     const r = computeBill(b);
-    spent += r.grandTotal;
-    for (const p of r.perPerson) {
-      if (!(p.id in net)) net[p.id] = 0;
-      net[p.id] += p.paid - p.total;
+    const rate = !group.currency || !b.currency || b.currency === group.currency ? 1 : Number(b.rate) || 0;
+    if (!rate) {
+      unconverted.push(b);
+      continue;
     }
+    // Convert once at the total, then share it out so the converted
+    // amounts still add up exactly.
+    const total = Math.round(r.grandTotal * rate);
+    const owed = rate === 1 ? r.perPerson.map((p) => p.total) : allocate(total, r.perPerson.map((p) => p.total));
+    const paidSum = r.perPerson.reduce((a, p) => a + p.paid, 0);
+    const paid =
+      rate === 1
+        ? r.perPerson.map((p) => p.paid)
+        : paidSum === r.grandTotal
+          ? allocate(total, r.perPerson.map((p) => p.paid))
+          : r.perPerson.map((p) => Math.round(p.paid * rate));
+    spent += total;
+    r.perPerson.forEach((p, i) => {
+      if (!(p.id in net)) net[p.id] = 0;
+      net[p.id] += paid[i] - owed[i];
+    });
   }
   for (const pay of group.payments || []) {
     if (pay.from in net) net[pay.from] += pay.amount;
     if (pay.to in net) net[pay.to] -= pay.amount;
   }
   const transfers = settle(Object.entries(net).map(([id, n]) => ({ id, net: n })));
-  return { net, spent, transfers };
+  return { net, spent, transfers, unconverted };
+}
+
+/** Spending per category for a list of bills, largest first. */
+export function byCategory(bills, convert = (b, cents) => cents) {
+  const sums = {};
+  for (const b of bills) {
+    const k = b.category || 'other';
+    sums[k] = (sums[k] || 0) + convert(b, computeBill(b).grandTotal);
+  }
+  return Object.entries(sums)
+    .map(([key, amount]) => ({ key, amount }))
+    .sort((a, b) => b.amount - a.amount);
 }

@@ -12,7 +12,9 @@
     "cap:sync": "cap sync",
     "android": "cap sync android && cap open android",
     "ios": "cap sync ios && cap open ios",
-    "check:listing": "node scripts/check-listing.mjs"
+    "check:listing": "node scripts/check-listing.mjs",
+    "postinstall": "node scripts/vendor.mjs",
+    "vendor": "node scripts/vendor.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",
@@ -21,7 +23,9 @@
     "@capacitor/haptics": "^9.0.0",
     "@capacitor/ios": "^9.2.0",
     "@capacitor/preferences": "^9.0.2",
-    "@capacitor/share": "^9.0.2"
+    "@capacitor/share": "^9.0.2",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "@capacitor/assets": "^4.0.0",

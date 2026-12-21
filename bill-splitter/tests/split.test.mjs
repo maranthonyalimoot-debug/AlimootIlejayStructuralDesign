@@ -164,3 +164,22 @@ test('a person left out of one group bill owes nothing for it', () => {
   const g = groupBalances(group, [{ people: two, mode: 'total', total: 1000, paidBy: 'a' }]);
   assert.deepEqual(g.net, { a: 500, b: -500, c: 0 });
 });
+
+test('group expenses in another currency are converted at the given rate', () => {
+  const group = { people, currency: 'PHP', payments: [] };
+  const bills = [
+    { people, currency: 'USD', rate: 57, mode: 'total', total: 3000, totalSplit: 'equal', paidBy: 'a' }, // $30
+    { people, currency: 'USD', mode: 'total', total: 999, paidBy: 'b' }, // no rate yet
+  ];
+  const g = groupBalances(group, bills);
+  assert.equal(g.spent, 171000);
+  assert.deepEqual(g.net, { a: 114000, b: -57000, c: -57000 });
+  assert.equal(g.unconverted.length, 1);
+  assert.equal(Object.values(g.net).reduce((x, y) => x + y, 0), 0);
+});
+
+test('converted shares still add up with awkward rates', () => {
+  const group = { people, currency: 'PHP', payments: [] };
+  const g = groupBalances(group, [{ people, currency: 'JPY', rate: 0.3791, mode: 'total', total: 1234567, paidBy: 'c' }]);
+  assert.equal(Object.values(g.net).reduce((x, y) => x + y, 0), 0);
+});
