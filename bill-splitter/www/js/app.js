@@ -254,6 +254,7 @@ const actions = {
       render();
     });
   },
+  'other-payment': () => openPaymentSheet(findGroup(route().gid)),
   'delete-payment': (el) => {
     const g = findGroup(route().gid);
     const before = g.payments.slice();
@@ -641,10 +642,6 @@ function homeView() {
               <p>Split one bill now, or start a group for a trip or your housemates and keep a running tab. No sign-up, and everything stays on your phone.</p>
             </section>`
       }
-      <section class="card soon">
-        <strong>Coming soon</strong>
-        <p>Scan a receipt to fill in the items, and GCash or Maya payment links.</p>
-      </section>
     </main>
     <footer class="bottombar">
       <button type="button" class="btn outline" data-action="new-group">${I.people}New group</button>
@@ -694,7 +691,8 @@ function groupView(g) {
                 <span class="who"><span class="line"><strong>${name(t.from)}</strong> pays ${name(t.to)}</span><b>${money(t.amount, g)}</b></span>
                 <button type="button" class="btn small outline" data-action="record-payment" data-from="${t.from}" data-to="${t.to}" data-amount="${t.amount}">Record</button>
               </li>`)
-                  .join('')}</ul><small class="muted">Tap Record when a payment is made. Balances update right away.</small>`
+                  .join('')}</ul><small class="muted">Tap Record when someone pays the full amount.</small>
+                <button type="button" class="btn text record-other" data-action="other-payment">${I.plus}Record a different amount</button>`
               : `<p class="banner ok">${I.check}<span>Everyone is settled up.</span></p>`
           }</section>
         <section><h2 class="section-title">Balances</h2><ul class="balances">${g.people
@@ -986,7 +984,7 @@ function settleView(b) {
       <h2 class="section-title">Everyone's share</h2>
       <ul class="shares" data-live="shares"></ul>
     </section>
-    <button type="button" class="btn text danger" data-action="delete-bill">${I.trash}Delete this split</button>`;
+    <button type="button" class="btn text danger" data-action="delete-bill">${I.trash}Delete this ${b.groupId ? 'expense' : 'split'}</button>`;
 }
 
 // Parts of the screen that change while typing (never contain inputs).
@@ -1137,6 +1135,54 @@ function shareText(b) {
 }
 
 // ---------- settings ----------
+/** Record a partial payment, or any payment between two members. */
+function openPaymentSheet(g) {
+  const t = groupBalances(g, groupBills(g)).transfers[0];
+  const opts = (sel) => g.people.map((p) => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+  const sym = CURRENCIES[g.currency]?.symbol || '';
+  $settings.innerHTML = `<form method="dialog" class="sheet">
+    <h2>Record a payment</h2>
+    <label class="field-label" for="p-from">Who paid</label>
+    <select id="p-from">${opts(t?.from)}</select>
+    <label class="field-label" for="p-to">Who received it</label>
+    <select id="p-to">${opts(t?.to)}</select>
+    <label class="field-label" for="p-amt">Amount</label>
+    <label class="money"><span>${esc(sym)}</span><input id="p-amt" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${t ? t.amount / 100 : ''}"></label>
+    <p class="sheet-error warn-text" id="p-err" role="alert"></p>
+    <div class="sheet-actions">
+      <button type="button" class="btn text" value="cancel" id="p-cancel">Cancel</button>
+      <button type="submit" class="btn primary" value="save">Record payment</button>
+    </div>
+  </form>`;
+  const form = $settings.querySelector('form');
+  $settings.querySelector('#p-cancel').onclick = () => $settings.close();
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const from = form.querySelector('#p-from').value;
+    const to = form.querySelector('#p-to').value;
+    const amount = toCents(form.querySelector('#p-amt').value);
+    const err = form.querySelector('#p-err');
+    if (from === to) return (err.textContent = 'Choose two different people.');
+    if (amount <= 0) return (err.textContent = 'Enter an amount.');
+    const pay = { id: uid(), from, to, amount, at: Date.now() };
+    g.payments.push(pay);
+    native.tap('Medium');
+    persist();
+    $settings.close();
+    render();
+    toast('Payment recorded', () => {
+      g.payments = g.payments.filter((x) => x !== pay);
+      persist();
+      render();
+    });
+  };
+  $settings.onclose = null;
+  $settings.showModal();
+  const amt = $settings.querySelector('#p-amt');
+  amt.focus();
+  amt.select();
+}
+
 function openSettings() {
   $settings.innerHTML = `<form method="dialog" class="sheet">
     <h2>Settings</h2>

@@ -190,7 +190,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .faces .av { border: 2px solid var(--card); }
 .faces .av + .av { margin-left: -12px; }
 .bill-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.bill-meta strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; line-height: 1.25; }
+.bill-meta strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: break-word; line-height: 1.25; }
 .bill-meta small { color: var(--muted); }
 .bill-amt { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-variant-numeric: tabular-nums; }
 .soon { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
@@ -380,3 +380,16 @@ input::placeholder { color: var(--muted); opacity: 0.75; }
 .screen > .people, .screen > .add-row + .recent { margin-top: 0; }
 .bill-amt small { font-size: 12px; }
 .big-money select:disabled { opacity: 1; }
+
+.record-other { align-self: flex-start; padding: 0; min-height: 44px; color: var(--brand); }
+.sheet .money { margin-bottom: 4px; }
+.sheet .money input { font-size: 22px; font-weight: 700; }
+.sheet-error { min-height: 22px; margin: 4px 0 0; font-size: 14px; }
+
+@media (max-width: 400px) {
+  .bill-row .faces { display: none; }
+  .bill-open { padding-left: 16px; }
+  .money.sm { width: 108px; }
+  .item-top { gap: 6px; }
+  .item-top .icon-btn { width: 36px; }
+}

@@ -11,7 +11,8 @@
     "cap:add": "cap add android && cap add ios",
     "cap:sync": "cap sync",
     "android": "cap sync android && cap open android",
-    "ios": "cap sync ios && cap open ios"
+    "ios": "cap sync ios && cap open ios",
+    "check:listing": "node scripts/check-listing.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",

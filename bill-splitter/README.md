@@ -38,6 +38,8 @@ bill-splitter/
 │   ├── privacy.html      # DRAFT privacy policy for store listings
 │   └── icons/
 ├── assets/               # 1024px icon + splash sources for @capacitor/assets
+├── store/                # listing text, screenshots, feature graphic
+├── scripts/              # listing length check, screenshot generator
 ├── tests/split.test.mjs
 ├── capacitor.config.json
 └── package.json
@@ -82,8 +84,8 @@ npm test         # splitting math tests
 
 - [ ] **Privacy policy URL.** Fill in the bracketed parts of `www/privacy.html` and host it, for example on your existing Vercel site.
 - [ ] **Apple privacy label:** "Data Not Collected". **Google Data safety:** no data collected or shared. Both are true for v0.1.
-- [ ] **Screenshots:** iPhone 6.9" and 6.5", iPad if supported, and Android phone. Show the flow: people → items → settle up.
-- [ ] **Short description, full description, keywords:** for example bill splitter, split bill, hatian, KKB, ambagan, group expenses.
+- [x] **Screenshots:** iPhone 6.9" (1320×2868) and Android phone (1080×1920) are in `store/screenshots/`, plus the Play feature graphic. Add iPad screenshots only if you enable iPad support.
+- [x] **Store text:** the name, subtitle, keywords and descriptions are in `store/STORE_LISTING.md`, and `npm run check:listing` checks them against each store's limits.
 - [ ] **Content rating questionnaire** (Play) and **age rating** (App Store). Both should come out as Everyone or 4+.
 - [ ] **Signing:** let Xcode manage iOS signing. For Android, use Play App Signing and keep the upload key safe.
 - [ ] **Internal testing first:** TestFlight on iOS, the Internal testing track on Play.
@@ -97,10 +99,10 @@ Apple rejects apps that feel like a website in a wrapper. This app is built to a
 - It uses the native share sheet, haptics and on-device storage.
 - It has no browser-like UI (no links out, no address-bar behaviour), and the status bar and notch are handled.
 
-Before submitting, also make sure the splash screen and icon are final and that nothing says "prototype" or "coming soon" in the build you send. The "Coming soon" card on the home screen should be removed or turned into a real feature first.
+Before submitting, make sure the splash screen and icon are final. The "Coming soon" card has already been removed.
 
 ## Roadmap
 
 - **Phase 2 (done):** groups with running balances and fewest-payments settle-up across expenses.
-- **Phase 2 follow-ups:** partial payments (recording less than the suggested amount), search across expenses, archiving settled groups, and choosing a group when starting a one-off split.
+- **Phase 2 follow-ups:** partial payments are done ("Record a different amount"). Still to do: search across expenses, archiving settled groups, and choosing a group when starting a one-off split.
 - **Phase 3:** receipt scanning (OCR/AI) to fill items, GCash/Maya QR on each person, shareable links so friends can claim their own items, reminders. This needs a backend; Supabase fits, and the privacy policy and store labels must be updated then.
