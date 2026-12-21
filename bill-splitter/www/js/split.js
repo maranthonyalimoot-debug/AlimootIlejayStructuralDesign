@@ -242,3 +242,28 @@ export function formatMoney(cents, currency = 'PHP') {
   });
   return `${sign}${c.symbol}${num}`;
 }
+
+/**
+ * Running balances for a group across many bills, plus recorded payments.
+ * net > 0: the person is owed money; net < 0: they owe.
+ *
+ * group = { people: [{ id }], payments: [{ from, to, amount }] }
+ */
+export function groupBalances(group, bills) {
+  const net = Object.fromEntries(group.people.map((p) => [p.id, 0]));
+  let spent = 0;
+  for (const b of bills) {
+    const r = computeBill(b);
+    spent += r.grandTotal;
+    for (const p of r.perPerson) {
+      if (!(p.id in net)) net[p.id] = 0;
+      net[p.id] += p.paid - p.total;
+    }
+  }
+  for (const pay of group.payments || []) {
+    if (pay.from in net) net[pay.from] += pay.amount;
+    if (pay.to in net) net[pay.to] -= pay.amount;
+  }
+  const transfers = settle(Object.entries(net).map(([id, n]) => ({ id, net: n })));
+  return { net, spent, transfers };
+}

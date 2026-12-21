@@ -1,4 +1,4 @@
-import { computeBill, toCents, formatMoney, CURRENCIES, transferKey } from './split.js';
+import { computeBill, groupBalances, toCents, formatMoney, CURRENCIES, transferKey } from './split.js';
 import * as store from './storage.js';
 import * as native from './native.js';
 
@@ -8,7 +8,7 @@ const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 const $settings = document.getElementById('settings');
 
-let state = { bills: [], recent: [], settings: { currency: 'PHP', myName: 'Me' } };
+let state = { bills: [], groups: [], recent: [], settings: { currency: 'PHP', myName: 'Me' } };
 const ui = { extrasOpen: false, expanded: {}, lastRoute: '' };
 
 // ---------- helpers ----------
@@ -20,6 +20,9 @@ const centsToInput = (c) => (c ? String(c / 100) : '');
 const initials = (name) =>
   (String(name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('') || '?').toUpperCase();
 const findBill = (id) => state.bills.find((b) => b.id === id);
+const findGroup = (id) => state.groups.find((g) => g.id === id);
+const groupBills = (g) => state.bills.filter((b) => b.groupId === g.id);
+const groupOf = (b) => (b?.groupId ? findGroup(b.groupId) : null);
 const person = (b, id) => b.people.find((p) => p.id === id);
 const dateLabel = (t) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const billTitle = (b) => b.title?.trim() || `Split · ${dateLabel(b.createdAt)}`;
@@ -38,6 +41,7 @@ const I = {
   gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>',
   chev: '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
   arrow: '<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  people: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16 4.8a3.2 3.2 0 010 6.4M18 14.8c1.9.7 3 2.6 3 5.2"/></svg>',
   receipt: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3"/></svg>',
   warn: '<svg viewBox="0 0 24 24"><path d="M12 4l9 16H3zM12 10v4M12 17.5v.01"/></svg>',
 };
@@ -71,6 +75,7 @@ function route() {
   if (parts[0] === 'b' && parts[1] && findBill(parts[1])) {
     return { name: ['people', 'bill', 'settle'].includes(parts[2]) ? parts[2] : 'people', id: parts[1] };
   }
+  if (parts[0] === 'g' && parts[1] && findGroup(parts[1])) return { name: 'group', gid: parts[1] };
   return { name: 'home' };
 }
 function go(path, { replace = false } = {}) {
@@ -83,15 +88,18 @@ function go(path, { replace = false } = {}) {
 }
 
 // ---------- actions ----------
-function newBill() {
-  const me = { id: uid(), name: state.settings.myName || 'Me', color: 0 };
+function newBill(group = null) {
+  const me = { id: uid(), name: state.settings.myName || 'Me', color: 0, me: true };
+  const people = group ? group.people.map((p) => ({ ...p })) : [me];
+  const payer = people.find((p) => p.me) || people[0];
   const b = {
     id: uid(),
     title: '',
     createdAt: Date.now(),
     updatedAt: Date.now(),
-    currency: state.settings.currency,
-    people: [me],
+    groupId: group?.id || null,
+    currency: group?.currency || state.settings.currency,
+    people,
     mode: 'total',
     total: 0,
     totalSplit: 'equal',
@@ -100,7 +108,7 @@ function newBill() {
     items: [],
     extras: { servicePct: 0, taxPct: 0, tipPct: 0, tipAmount: 0, tipMode: 'pct', discount: 0 },
     receiptTotal: 0,
-    paidBy: me.id,
+    paidBy: payer.id,
     multiPay: false,
     paid: {},
     settled: {},
@@ -109,17 +117,42 @@ function newBill() {
   ui.extrasOpen = false;
   ui.expanded = {};
   persist(b);
-  go(`b/${b.id}/people`);
+  go(`b/${b.id}/${group && people.length >= 2 ? 'bill' : 'people'}`);
+}
+
+function newGroup() {
+  const g = {
+    id: uid(),
+    name: '',
+    createdAt: Date.now(),
+    currency: state.settings.currency,
+    people: [{ id: uid(), name: state.settings.myName || 'Me', color: 0, me: true }],
+    payments: [],
+  };
+  state.groups.unshift(g);
+  persist();
+  go(`g/${g.id}`);
+  setTimeout(() => $app.querySelector('#group-name')?.focus(), 50);
+}
+
+const groupTitle = (g) => g.name?.trim() || 'New group';
+
+/** Keep a person's name the same in a group and all of its expenses. */
+function renameEverywhere(groupId, pid, name) {
+  const g = findGroup(groupId);
+  if (!g) return;
+  for (const p of g.people) if (p.id === pid) p.name = name;
+  for (const b of groupBills(g)) for (const p of b.people) if (p.id === pid) p.name = name;
 }
 
 function isEmpty(b) {
-  return b.people.length <= 1 && !b.total && !b.items.some((i) => i.price);
+  return (b.groupId || b.people.length <= 1) && !b.total && !b.items.some((i) => i.price);
 }
 
-function nextColor(b) {
-  const used = new Set(b.people.map((p) => p.color));
+function nextColor(list) {
+  const used = new Set(list.map((p) => p.color));
   for (let i = 0; i < COLORS.length; i++) if (!used.has(i)) return i;
-  return b.people.length % COLORS.length;
+  return list.length % COLORS.length;
 }
 
 function addPerson(b, rawName) {
@@ -129,7 +162,14 @@ function addPerson(b, rawName) {
     toast(`${name} is already in this split`);
     return false;
   }
-  b.people.push({ id: uid(), name, color: nextColor(b) });
+  const g = groupOf(b);
+  const existing = g?.people.find((p) => p.name.toLowerCase() === name.toLowerCase());
+  if (existing) b.people.push({ ...existing });
+  else {
+    const np = { id: uid(), name, color: nextColor(g ? g.people : b.people) };
+    b.people.push(np);
+    if (g) g.people.push({ ...np });
+  }
   rememberName(name);
   native.tap();
   persist(b);
@@ -154,6 +194,99 @@ function restore(copy) {
 
 const actions = {
   'new-bill': () => newBill(),
+  'new-group': () => newGroup(),
+  'open-group': (el) => {
+    ui.membersOpen = false;
+    go(`g/${el.dataset.id}`);
+  },
+  'group-bill': () => newBill(findGroup(route().gid)),
+  'add-member': () => {
+    const g = findGroup(route().gid);
+    const input = $app.querySelector('#new-member');
+    const name = input.value.trim().slice(0, 40);
+    if (!name) return input.focus();
+    if (g.people.some((p) => p.name.toLowerCase() === name.toLowerCase())) {
+      toast(`${name} is already in this group`);
+      return input.focus();
+    }
+    g.people.push({ id: uid(), name, color: nextColor(g.people) });
+    rememberName(name);
+    native.tap();
+    persist();
+    render();
+    $app.querySelector('#new-member')?.focus();
+  },
+  'add-member-recent': (el) => {
+    const g = findGroup(route().gid);
+    g.people.push({ id: uid(), name: el.dataset.name, color: nextColor(g.people) });
+    native.tap();
+    persist();
+    render();
+  },
+  'remove-member': (el) => {
+    const g = findGroup(route().gid);
+    const p = g.people.find((x) => x.id === el.dataset.id);
+    if (groupBills(g).some((b) => b.people.some((x) => x.id === p.id)) || g.payments.some((x) => x.from === p.id || x.to === p.id)) {
+      return toast(`${p.name} is in an expense, so they can't be removed`);
+    }
+    const before = g.people.slice();
+    g.people = g.people.filter((x) => x !== p);
+    persist();
+    render();
+    toast(`Removed ${p.name}`, () => {
+      g.people = before;
+      persist();
+      render();
+    });
+  },
+  'record-payment': (el) => {
+    const g = findGroup(route().gid);
+    const pay = { id: uid(), from: el.dataset.from, to: el.dataset.to, amount: Number(el.dataset.amount), at: Date.now() };
+    g.payments.push(pay);
+    native.tap('Medium');
+    persist();
+    render();
+    const name = (id) => g.people.find((p) => p.id === id)?.name;
+    const left = groupBalances(g, groupBills(g)).transfers.length;
+    toast(left ? `Recorded: ${name(pay.from)} paid ${name(pay.to)}` : 'Everyone is settled up', () => {
+      g.payments = g.payments.filter((x) => x !== pay);
+      persist();
+      render();
+    });
+  },
+  'delete-payment': (el) => {
+    const g = findGroup(route().gid);
+    const before = g.payments.slice();
+    g.payments = g.payments.filter((x) => x.id !== el.dataset.id);
+    persist();
+    render();
+    toast('Payment removed', () => {
+      g.payments = before;
+      persist();
+      render();
+    });
+  },
+  'delete-group': () => {
+    const g = findGroup(route().gid);
+    const gCopy = JSON.parse(JSON.stringify(g));
+    const bCopy = JSON.parse(JSON.stringify(groupBills(g)));
+    state.groups = state.groups.filter((x) => x.id !== g.id);
+    state.bills = state.bills.filter((b) => b.groupId !== g.id);
+    persist();
+    go('', { replace: true });
+    toast(`Deleted “${groupTitle(gCopy)}”`, () => {
+      state.groups.unshift(gCopy);
+      state.bills.push(...bCopy);
+      persist();
+      render();
+    });
+  },
+  'share-group': async () => {
+    const g = findGroup(route().gid);
+    const res = await native.share({ title: groupTitle(g), text: groupShareText(g) });
+    if (res === 'copied') toast('Copied. Paste it in your group chat');
+    else if (res === 'failed') toast('Could not share on this device');
+  },
   'open-bill': (el) => {
     const b = findBill(el.dataset.id);
     ui.expanded = {};
@@ -164,11 +297,12 @@ const actions = {
     const copy = snapshot(target);
     state.bills = state.bills.filter((x) => x.id !== target.id);
     persist();
-    if (b) go('', { replace: true });
+    if (b) go(b.groupId ? `g/${b.groupId}` : '', { replace: true });
     else render();
     toast(`Deleted “${billTitle(copy)}”`, () => restore(copy));
   },
   home: () => go(''),
+  back: (el, b) => go(b?.groupId && findGroup(b.groupId) ? `g/${b.groupId}` : ''),
   'go-step': (el, b) => go(`b/${b.id}/${el.dataset.step}`),
   'add-person': (el, b) => {
     const input = $app.querySelector('#new-person');
@@ -293,7 +427,7 @@ const actions = {
     if (res === 'copied') toast('Copied. Paste it in your group chat');
     else if (res === 'failed') toast('Could not share on this device');
   },
-  done: () => go(''),
+  done: (el, b) => go(b?.groupId && findGroup(b.groupId) ? `g/${b.groupId}` : ''),
   settings: () => openSettings(),
 };
 
@@ -306,7 +440,19 @@ function onInput(e) {
   const el = e.target;
   const field = el.dataset.field;
   if (!field) return;
-  if (field === 'new-person') return;
+  if (field === 'new-person' || field === 'new-member') return;
+  if (field === 'group-name' || field === 'member-name') {
+    const g = findGroup(route().gid);
+    if (!g) return;
+    if (field === 'group-name') g.name = el.value.slice(0, 60);
+    else {
+      renameEverywhere(g.id, el.dataset.id, el.value.slice(0, 40));
+      const av = el.parentElement.querySelector('.av');
+      if (av) av.textContent = initials(el.value);
+    }
+    persist();
+    return;
+  }
   const r = route();
   const b = r.id ? findBill(r.id) : null;
   if (!b) return;
@@ -318,6 +464,7 @@ function onInput(e) {
     case 'person-name': {
       const p = person(b, id);
       p.name = el.value.slice(0, 40);
+      if (b.groupId) renameEverywhere(b.groupId, p.id, p.name);
       const av = el.parentElement.querySelector('.av');
       if (av) av.textContent = initials(p.name);
       break;
@@ -361,7 +508,13 @@ function onInput(e) {
 function onKey(e) {
   const el = e.target;
   if (e.key !== 'Enter') return;
-  if (el.id === 'new-person') {
+  if (el.id === 'new-member') {
+    e.preventDefault();
+    actions['add-member']();
+  } else if (el.id === 'group-name') {
+    e.preventDefault();
+    $app.querySelector('#new-member')?.focus() || el.blur();
+  } else if (el.id === 'new-person') {
     e.preventDefault();
     actions['add-person'](el, findBill(route().id));
   } else if (el.dataset.field === 'item-price') {
@@ -377,6 +530,11 @@ function onKey(e) {
 
 function onBlur(e) {
   const el = e.target;
+  if (el.dataset.field === 'member-name' && !el.value.trim()) {
+    el.value = 'Friend';
+    renameEverywhere(route().gid, el.dataset.id, 'Friend');
+    persist();
+  }
   const b = route().id && findBill(route().id);
   if (!b) return;
   if (el.dataset.field === 'person-name') {
@@ -394,7 +552,18 @@ function onBlur(e) {
 function render() {
   const r = route();
   const key = `${r.name}:${r.id || ''}`;
-  const keepScroll = key === ui.lastRoute ? window.scrollY : 0;
+  const keepScroll = (r.name === 'group' ? `group:${r.gid}` : key) === ui.lastRoute ? window.scrollY : 0;
+  if (r.name === 'group') {
+    const g = findGroup(r.gid);
+    const before = state.bills.length;
+    state.bills = state.bills.filter((b) => b.groupId !== g.id || !isEmpty(b));
+    if (state.bills.length !== before) persist();
+    $app.innerHTML = groupView(g);
+    document.title = `${groupTitle(g)} · ${APP_NAME}`;
+    window.scrollTo(0, `group:${g.id}` === ui.lastRoute ? keepScroll : 0);
+    ui.lastRoute = `group:${g.id}`;
+    return;
+  }
   if (r.name === 'home') {
     const before = state.bills.length;
     state.bills = state.bills.filter((b) => !isEmpty(b));
@@ -409,8 +578,32 @@ function render() {
   if (b) live(b);
 }
 
+function facesHtml(list) {
+  return `<span class="faces">${list.slice(0, 3).map((p) => avatar(p, 'sm')).join('')}${list.length > 3 ? `<span class="av sm more">+${list.length - 3}</span>` : ''}</span>`;
+}
+
 function homeView() {
-  const list = state.bills
+  const oneOff = state.bills.filter((b) => !b.groupId);
+  const groups = state.groups
+    .map((g) => {
+      const gb = groupBills(g);
+      const r = groupBalances(g, gb);
+      const open = r.transfers.reduce((a, t) => a + t.amount, 0);
+      const status = !gb.length
+        ? '<span class="chip muted">No expenses yet</span>'
+        : open
+          ? '<span class="chip warn">Unsettled</span>'
+          : `<span class="chip ok">${I.check}Settled</span>`;
+      return `<li class="bill-row">
+        <button type="button" class="bill-open" data-action="open-group" data-id="${g.id}">
+          ${facesHtml(g.people)}
+          <span class="bill-meta"><strong>${esc(groupTitle(g))}</strong><small>${g.people.length} people · ${gb.length} expense${gb.length === 1 ? '' : 's'}</small></span>
+          <span class="bill-amt"><strong>${money(r.spent, g)}</strong>${status}</span>
+        </button>
+      </li>`;
+    })
+    .join('');
+  const list = oneOff
     .map((b) => {
       const r = computeBill(b);
       const done = r.transfers.filter((t) => b.settled[transferKey(t)]).length;
@@ -422,7 +615,7 @@ function homeView() {
             : `<span class="chip warn">${done}/${r.transfers.length} paid</span>`;
       return `<li class="bill-row">
         <button type="button" class="bill-open" data-action="open-bill" data-id="${b.id}">
-          <span class="faces">${b.people.slice(0, 3).map((p) => avatar(p, "sm")).join("")}${b.people.length > 3 ? `<span class="av sm more">+${b.people.length - 3}</span>` : ""}</span>
+          ${facesHtml(b.people)}
           <span class="bill-meta"><strong>${esc(billTitle(b))}</strong><small>${dateLabel(b.createdAt)} · ${b.people.length} people</small></span>
           <span class="bill-amt"><strong>${money(r.grandTotal, b)}</strong>${status}</span>
         </button>
@@ -437,24 +630,133 @@ function homeView() {
     </header>
     <main class="screen">
       ${
-        state.bills.length
-          ? `<h2 class="section-title">Your splits</h2><ul class="bill-list">${list}</ul>`
+        state.bills.length || state.groups.length
+          ? `${groups ? `<section><h2 class="section-title">Groups</h2><ul class="bill-list">${groups}</ul></section>` : ''}
+             ${list ? `<section><h2 class="section-title">${groups ? 'One-off splits' : 'Your splits'}</h2><ul class="bill-list">${list}</ul></section>` : ''}`
           : `<section class="hero">
               <div class="hero-art" aria-hidden="true">
                 <span class="av lg" style="--c:${COLORS[0]}">A</span><span class="av lg" style="--c:${COLORS[1]}">B</span><span class="av lg" style="--c:${COLORS[2]}">C</span>
               </div>
               <h1>Split any bill in seconds</h1>
-              <p>Add your group, enter the bill or each item, and see who owes whom. No sign-up, and everything stays on your phone.</p>
+              <p>Split one bill now, or start a group for a trip or your housemates and keep a running tab. No sign-up, and everything stays on your phone.</p>
             </section>`
       }
       <section class="card soon">
         <strong>Coming soon</strong>
-        <p>Scan a receipt to fill in the items, groups for trips and housemates, and GCash or Maya payment links.</p>
+        <p>Scan a receipt to fill in the items, and GCash or Maya payment links.</p>
       </section>
     </main>
     <footer class="bottombar">
-      <button type="button" class="btn primary block" data-action="new-bill">${I.plus}New split</button>
+      <button type="button" class="btn outline" data-action="new-group">${I.people}New group</button>
+      <button type="button" class="btn primary grow" data-action="new-bill">${I.plus}New split</button>
     </footer>`;
+}
+
+function balanceLabel(n, g) {
+  if (n > 0) return `<span class="ok-text">gets back ${money(n, g)}</span>`;
+  if (n < 0) return `<span class="warn-text">owes ${money(-n, g)}</span>`;
+  return '<span class="muted">settled up</span>';
+}
+
+function groupView(g) {
+  const bills = groupBills(g).sort((a, b) => b.createdAt - a.createdAt);
+  const r = groupBalances(g, bills);
+  const name = (id) => esc(g.people.find((p) => p.id === id)?.name || 'Someone');
+  const pp = (id) => g.people.find((p) => p.id === id) || { name: '?', color: 0 };
+  const few = g.people.length < 2;
+  const setup = bills.length === 0;
+  const inGroup = new Set(g.people.map((p) => p.name.toLowerCase()));
+  const recent = state.recent.filter((n) => !inGroup.has(n.toLowerCase())).slice(0, 8);
+  const members = `<div class="add-row">
+      <input id="new-member" data-field="new-member" placeholder="Add a name" autocomplete="off" autocapitalize="words" enterkeyhint="done" maxlength="40">
+      <button type="button" class="btn primary" data-action="add-member">Add</button>
+    </div>
+    ${recent.length ? `<div class="recent"><small>Recent</small><div class="chips">${recent.map((n) => `<button type="button" class="chip add" data-action="add-member-recent" data-name="${esc(n)}">${I.plus}${esc(n)}</button>`).join('')}</div></div>` : ''}
+    <ul class="people">${g.people
+      .map((p) => `<li>${avatar(p)}<input data-field="member-name" data-id="${p.id}" value="${esc(p.name)}" aria-label="Name" maxlength="40" autocapitalize="words">
+        ${g.people.length > 1 ? `<button type="button" class="icon-btn ghost" data-action="remove-member" data-id="${p.id}" aria-label="Remove ${esc(p.name)}">${I.x}</button>` : ''}</li>`)
+      .join('')}</ul>`;
+
+  const body = setup
+    ? `<h1 class="q">Who's in this group?</h1>${members}<p class="hint">${few ? 'Add everyone who shares costs: travel buddies, housemates, the barkada.' : 'You can add more people later. Next, add the first expense.'}</p>`
+    : `<section class="card total-card">
+        <small>Total spent</small><div class="grand">${money(r.spent, g)}</div>
+        <dl><div><dt>${bills.length} expense${bills.length === 1 ? '' : 's'} · ${g.people.length} people</dt><dd>${r.transfers.length ? `${r.transfers.length} payment${r.transfers.length === 1 ? '' : 's'} to settle` : bills.length ? 'All settled' : ''}</dd></div></dl>
+      </section>
+      ${
+        bills.length
+          ? `<section><h2 class="section-title">Settle up</h2>
+          ${
+            r.transfers.length
+              ? `<ul class="transfers">${r.transfers
+                  .map((t) => `<li>
+                <span class="pair">${avatar(pp(t.from), 'sm')}<span class="arrow">${I.arrow}</span>${avatar(pp(t.to), 'sm')}</span>
+                <span class="who"><span class="line"><strong>${name(t.from)}</strong> pays ${name(t.to)}</span><b>${money(t.amount, g)}</b></span>
+                <button type="button" class="btn small outline" data-action="record-payment" data-from="${t.from}" data-to="${t.to}" data-amount="${t.amount}">Record</button>
+              </li>`)
+                  .join('')}</ul><small class="muted">Tap Record when a payment is made. Balances update right away.</small>`
+              : `<p class="banner ok">${I.check}<span>Everyone is settled up.</span></p>`
+          }</section>
+        <section><h2 class="section-title">Balances</h2><ul class="balances">${g.people
+          .map((p) => `<li>${avatar(p, 'sm')}<span class="name">${esc(p.name)}</span>${balanceLabel(r.net[p.id] || 0, g)}</li>`)
+          .join('')}</ul></section>`
+          : `<section class="card empty-group"><strong>No expenses yet</strong><p class="muted">Add the first one. Each expense can be split equally or by item, and balances carry over until everyone settles up.</p></section>`
+      }
+      ${
+        bills.length
+          ? `<section><h2 class="section-title">Expenses</h2><ul class="bill-list">${bills
+              .map((b) => {
+                const br = computeBill(b);
+                const payers = br.perPerson.filter((x) => x.paid).map((x) => esc(x.name));
+                return `<li class="bill-row"><button type="button" class="bill-open" data-action="open-bill" data-id="${b.id}">
+                  <span class="bill-meta"><strong>${esc(billTitle(b))}</strong><small>${dateLabel(b.createdAt)} · ${payers.length ? `${payers.join(', ')} paid` : 'nobody paid yet'}</small></span>
+                  <span class="bill-amt"><strong>${money(br.grandTotal, b)}</strong><small class="muted">${b.people.length < g.people.length ? `${b.people.length} of ${g.people.length} people` : 'everyone'}</small></span>
+                </button></li>`;
+              })
+              .join('')}</ul></section>`
+          : ''
+      }
+      ${
+        g.payments.length
+          ? `<section><h2 class="section-title">Payments made</h2><ul class="balances">${g.payments
+              .slice()
+              .reverse()
+              .map((x) => `<li>${avatar(pp(x.from), 'sm')}<span class="name"><strong>${name(x.from)}</strong> paid ${name(x.to)}<small>${dateLabel(x.at)}</small></span><span>${money(x.amount, g)}</span>
+                <button type="button" class="icon-btn ghost" data-action="delete-payment" data-id="${x.id}" aria-label="Remove payment">${I.x}</button></li>`)
+              .join('')}</ul></section>`
+          : ''
+      }
+      <details class="members" ${ui.membersOpen ? 'open' : ''}><summary><span class="section-title">Members · ${g.people.length}</span>${I.chev}</summary>${members}</details>
+      <button type="button" class="btn text danger" data-action="delete-group">${I.trash}Delete this group</button>`;
+
+  return `<header class="topbar">
+      <button type="button" class="icon-btn" data-action="home" aria-label="Back to home">${I.back}</button>
+      <input id="group-name" class="title-input" data-field="group-name" value="${esc(g.name)}" placeholder="Group name, e.g. Boracay trip" aria-label="Group name" maxlength="60" enterkeyhint="next">
+    </header>
+    <main class="screen">${body}</main>
+    <footer class="bottombar">
+      ${setup ? '' : `<button type="button" class="icon-btn" data-action="share-group" aria-label="Share balances">${I.share}</button>`}
+      <button type="button" class="btn primary grow" data-action="group-bill" ${few ? 'disabled' : ''}>${I.plus}Add expense</button>
+    </footer>`;
+}
+
+function groupShareText(g) {
+  const bills = groupBills(g);
+  const r = groupBalances(g, bills);
+  const m = (c) => money(c, g);
+  const width = Math.max(...g.people.map((p) => p.name.length));
+  const nm = (id) => g.people.find((p) => p.id === id)?.name || '?';
+  const lines = [`${groupTitle(g)}: ${m(r.spent)} spent over ${bills.length} expense${bills.length === 1 ? '' : 's'}`, ''];
+  for (const p of g.people) {
+    const n = r.net[p.id] || 0;
+    lines.push(`${p.name.padEnd(width)}  ${n > 0 ? `gets back ${m(n)}` : n < 0 ? `owes ${m(-n)}` : 'settled up'}`);
+  }
+  if (r.transfers.length) {
+    lines.push('', 'To settle up:');
+    r.transfers.forEach((t) => lines.push(`• ${nm(t.from)} → ${nm(t.to)}: ${m(t.amount)}`));
+  } else lines.push('', 'Everyone is settled up.');
+  lines.push('', `Split with ${APP_NAME}`);
+  return lines.join('\n');
 }
 
 function stepper(b, active) {
@@ -475,7 +777,7 @@ function stepper(b, active) {
 function billView(b, step) {
   const body = step === 'people' ? peopleView(b) : step === 'bill' ? billStepView(b) : settleView(b);
   return `<header class="topbar">
-      <button type="button" class="icon-btn" data-action="home" aria-label="Back to all splits">${I.back}</button>
+      <button type="button" class="icon-btn" data-action="back" aria-label="${b.groupId ? 'Back to group' : 'Back to all splits'}">${I.back}</button>
       <input class="title-input" data-field="title" value="${esc(b.title)}" placeholder="${esc(billTitle({ ...b, title: '' }))}" aria-label="Name this split" maxlength="60" enterkeyhint="done">
     </header>
     ${stepper(b, step)}
@@ -485,8 +787,19 @@ function billView(b, step) {
 
 function peopleView(b) {
   const inBill = new Set(b.people.map((p) => p.name.toLowerCase()));
-  const recent = state.recent.filter((n) => !inBill.has(n.toLowerCase())).slice(0, 10);
-  return `<h1 class="q">Who's splitting?</h1>
+  const g = groupOf(b);
+  const left = g ? g.people.filter((p) => !inBill.has(p.name.toLowerCase())) : [];
+  left.forEach((p) => inBill.add(p.name.toLowerCase()));
+  const recent = state.recent.filter((n) => !inBill.has(n.toLowerCase())).slice(0, g ? 6 : 10);
+  return `<h1 class="q">Who's splitting${g ? ' this one' : ''}?</h1>
+    ${g ? `<p class="hint">Everyone in ${esc(groupTitle(g))} is in by default. Remove anyone who wasn't part of this expense.</p>` : ''}
+    ${
+      left.length
+        ? `<div class="recent"><small>Add back from the group</small><div class="chips">${left
+            .map((p) => `<button type="button" class="chip add" data-action="add-recent" data-name="${esc(p.name)}">${I.plus}${esc(p.name)}</button>`)
+            .join('')}</div></div>`
+        : ''
+    }
     <div class="add-row">
       <input id="new-person" data-field="new-person" placeholder="Add a name" autocomplete="off" autocapitalize="words" enterkeyhint="done" maxlength="40" ${b.people.length < 2 ? 'autofocus' : ''}>
       <button type="button" class="btn primary" data-action="add-person">Add</button>
@@ -540,7 +853,7 @@ function billStepView(b) {
     main = `<section class="card">
         <label class="field-label" for="total-input">Bill amount</label>
         <div class="big-money">
-          <select data-field="currency" aria-label="Currency">${Object.keys(CURRENCIES)
+          <select data-field="currency" aria-label="Currency" ${b.groupId ? 'disabled' : ''}>${Object.keys(CURRENCIES)
             .map((c) => `<option value="${c}" ${c === cur ? 'selected' : ''}>${CURRENCIES[c].symbol} ${c}</option>`)
             .join('')}</select>
           <input id="total-input" data-field="total" value="${esc(centsToInput(b.total))}" inputmode="decimal" placeholder="0.00" autocomplete="off" ${b.total ? '' : 'autofocus'}>
@@ -661,10 +974,14 @@ function settleView(b) {
           : ''
       }
     </section>
-    <section>
+    ${
+      b.groupId
+        ? `<p class="banner info">${I.people}<span>This expense counts toward <strong>${esc(groupTitle(groupOf(b)))}</strong>. Settle up there, across all expenses. <button type="button" class="link" data-action="back">See balances</button></span></p>`
+        : `<section>
       <h2 class="section-title">Settle up</h2>
       <div data-live="transfers"></div>
-    </section>
+    </section>`
+    }
     <section>
       <h2 class="section-title">Everyone's share</h2>
       <ul class="shares" data-live="shares"></ul>
@@ -786,7 +1103,10 @@ function live(b) {
         </li>`;
       })
       .join('');
-    parts.footer = `<button type="button" class="btn outline" data-action="done">Done</button>
+    parts.footer = b.groupId
+      ? `<button type="button" class="icon-btn" data-action="share" aria-label="Share this expense">${I.share}</button>
+      <button type="button" class="btn primary grow" data-action="done">Save to group</button>`
+      : `<button type="button" class="btn outline" data-action="done">Done</button>
       <button type="button" class="btn primary grow" data-action="share">${I.share}Share with group</button>`;
   }
 
@@ -826,18 +1146,21 @@ function openSettings() {
     <select id="s-cur">${Object.keys(CURRENCIES).map((c) => `<option value="${c}" ${c === state.settings.currency ? 'selected' : ''}>${CURRENCIES[c].symbol} ${c}</option>`).join('')}</select>
     <p class="muted small">Your splits are saved only on this device. Nothing is uploaded.</p>
     <div class="sheet-actions">
-      <button type="button" class="btn text danger" id="s-clear">Delete all splits</button>
+      <button type="button" class="btn text danger" id="s-clear">Delete everything</button>
       <button class="btn primary" value="save">Save</button>
     </div>
   </form>`;
   $settings.querySelector('#s-clear').onclick = () => {
     const copy = JSON.parse(JSON.stringify(state.bills));
+    const gcopy = JSON.parse(JSON.stringify(state.groups));
     state.bills = [];
+    state.groups = [];
     persist();
     $settings.close();
     render();
-    toast('Deleted all splits', () => {
+    toast('Deleted all splits and groups', () => {
       state.bills = copy;
+      state.groups = gcopy;
       persist();
       render();
     });
@@ -867,6 +1190,7 @@ $app.addEventListener('input', onInput);
 $app.addEventListener('change', (e) => e.target.tagName === 'SELECT' && onInput(e));
 $app.addEventListener('keydown', onKey);
 $app.addEventListener('focusout', onBlur);
+$app.addEventListener('toggle', (e) => e.target.matches?.('.members') && (ui.membersOpen = e.target.open), true);
 $app.addEventListener('focusin', (e) => {
   if (e.target.matches('input[inputmode="decimal"]')) setTimeout(() => e.target.select(), 0);
 });

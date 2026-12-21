@@ -17,6 +17,7 @@ It's built as a plain HTML/CSS/JS web app, with no framework and no build step, 
 - **Service charge, tax, tip and discount:** presets such as 10% service and 12% VAT. Extras are shared in proportion to what each person ordered.
 - **Receipt check:** type the receipt's total and the app tells you whether yours matches.
 - **Settle up:** choose who paid (or several payers). The app works out the fewest payments needed, and you can mark each one as paid.
+- **Groups:** for trips, housemates or the barkada. Members are set once, and each expense includes everyone by default (remove anyone who wasn't part of it). Balances carry across every expense, settle-up suggests the fewest payments, and you tap **Record** as each one is paid. Renaming someone updates every expense. You can share the balances to the group chat.
 - **Share:** one tap opens the phone's share sheet (or copies a clean text summary) for Messenger, Viber or WhatsApp.
 - **Private by design:** everything is saved on the device only. There is no sign-up and no server.
 - **Polish:** undo instead of confirmation dialogs, dark mode, safe-area aware, haptics in the native app, and the Android back button works.
@@ -100,5 +101,6 @@ Before submitting, also make sure the splash screen and icon are final and that 
 
 ## Roadmap
 
-- **Phase 2:** groups (trips, housemates) with running balances, debt simplification across many bills, history and search.
+- **Phase 2 (done):** groups with running balances and fewest-payments settle-up across expenses.
+- **Phase 2 follow-ups:** partial payments (recording less than the suggested amount), search across expenses, archiving settled groups, and choosing a group when starting a one-off split.
 - **Phase 3:** receipt scanning (OCR/AI) to fill items, GCash/Maya QR on each person, shareable links so friends can claim their own items, reminders. This needs a backend; Supabase fits, and the privacy policy and store labels must be updated then.

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { allocate, computeBill, settle, toCents } from '../www/js/split.js';
+import { allocate, computeBill, settle, toCents, groupBalances } from '../www/js/split.js';
 
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 const people = [
@@ -137,4 +137,30 @@ test('receipt check reports the difference', () => {
     receiptTotal: 1100,
   });
   assert.equal(r.receiptDiff, 100);
+});
+
+
+test('group balances combine bills and recorded payments', () => {
+  const group = { people, payments: [] };
+  const bills = [
+    { people, mode: 'total', total: 90000, totalSplit: 'equal', paidBy: 'a' }, // a +600, b -300, c -300
+    { people, mode: 'total', total: 30000, totalSplit: 'equal', paidBy: 'b' }, // b +200, a -100, c -100
+  ];
+  let g = groupBalances(group, bills);
+  assert.equal(g.spent, 120000);
+  assert.deepEqual(g.net, { a: 50000, b: -10000, c: -40000 });
+  assert.deepEqual(g.transfers, [
+    { from: 'c', to: 'a', amount: 40000 },
+    { from: 'b', to: 'a', amount: 10000 },
+  ]);
+  group.payments.push({ from: 'c', to: 'a', amount: 40000 });
+  g = groupBalances(group, bills);
+  assert.deepEqual(g.transfers, [{ from: 'b', to: 'a', amount: 10000 }]);
+});
+
+test('a person left out of one group bill owes nothing for it', () => {
+  const group = { people, payments: [] };
+  const two = people.slice(0, 2);
+  const g = groupBalances(group, [{ people: two, mode: 'total', total: 1000, paidBy: 'a' }]);
+  assert.deepEqual(g.net, { a: 500, b: -500, c: 0 });
 });
