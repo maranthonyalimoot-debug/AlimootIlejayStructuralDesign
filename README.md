@@ -23,6 +23,13 @@ This starts a local static server (via `http-server`) at `http://localhost:5500`
 - **Hosting:** Vercel, deployed from this GitHub repo with the project root set to `alimo-ot-ilejay-pwa` (static site, no build command).
 - **Backend:** [Supabase](https://supabase.com) project `alimo-ot-ilejay-crm` (org "Alimo-ot Ilejay Structural Design", region ap-southeast-1), backing `/admin`'s leads pipeline and task tracker.
 
+## Public page
+
+- `js/tower.js`: the 3D tower behind the hero and load-path chapters (Three.js, vendored in `js/vendor/`). Chapters are the `VIEWS` table at the top; each matches a `data-step` in `index.html`. Without WebGL, `assets/tower.jpg` is shown instead.
+- `js/beam.js`: the interactive beam. Its assumptions (span, width, φRn, cover) are constants at the top.
+- `css/site.css` styles the public page. `css/styles.css` is used only by `/admin`.
+- Bump `CACHE_VERSION` in `sw.js` when releasing changes to CSS, JS or images, or returning visitors keep the cached copies.
+
 ## Public inquiry form
 
 The "Contact" section on the site (`index.html`) is a multi-step wizard that submits directly to the Supabase `inquiries` table via `js/supabaseClient.js` (same project/key as `/admin` — safe to expose, since anonymous access to `inquiries` is INSERT-only). A hidden honeypot field (`companyWebsite`) quietly drops obvious bot submissions client-side without alerting the bot.

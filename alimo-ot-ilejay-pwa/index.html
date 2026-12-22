@@ -7,7 +7,7 @@
 <meta name="description" content="Statika Engineering Services — structural design engineering firm specializing in reinforced concrete and steel design for mid- to high-rise developments in the Philippines.">
 
 <!-- PWA readiness -->
-<meta name="theme-color" content="#14181f">
+<meta name="theme-color" content="#cdd1cc">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -16,101 +16,121 @@
 <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
 <link rel="icon" href="assets/icons/icon-192.png">
 
-<link rel="stylesheet" href="css/styles.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap">
+<link rel="stylesheet" href="css/site.css">
 </head>
 <body>
 
 <a href="#main" class="skip-link">Skip to content</a>
 
-<header id="siteHeader">
-  <div class="wrap nav">
-    <a href="#" class="logo"><strong>Statika</strong><span>Engineering Services</span></a>
-    <nav class="nav-links" aria-label="Primary">
-      <a href="#services" class="nav-item">Services <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 9l6 6 6-6"/></svg></a>
-      <a href="#about" class="nav-item">About Us <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 9l6 6 6-6"/></svg></a>
-      <a href="#portfolio" class="nav-item">Portfolio <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 9l6 6 6-6"/></svg></a>
-      <a href="#contact">Contact</a>
-    </nav>
-    <div class="nav-cta">
-      <button class="nav-search" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></button>
-      <a href="#contact" class="btn btn-outline">Get in touch</a>
-      <button class="menu-toggle" id="menuToggle" aria-label="Open menu" aria-expanded="false"><span></span></button>
-    </div>
-  </div>
+<header class="site-header">
+  <a href="#main" class="logo"><strong>Statika</strong> Engineering Services</a>
+  <button class="menu-toggle" id="menuToggle" aria-expanded="false" aria-controls="siteNav">Menu</button>
+  <nav id="siteNav" aria-label="Primary">
+    <a href="#services">Services</a>
+    <a href="#portfolio">Projects</a>
+    <a href="#about">About us</a>
+    <a href="#contact" class="nav-contact">Start a project</a>
+  </nav>
 </header>
-
-<div class="mobile-drawer" id="mobileDrawer">
-  <button class="drawer-close" id="drawerClose" aria-label="Close menu">
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#0a0a0c" stroke-width="2"><path d="M4 4l16 16M20 4L4 20"/></svg>
-  </button>
-  <a href="#services">Services</a>
-  <a href="#about">About Us</a>
-  <a href="#portfolio">Portfolio</a>
-  <a href="#contact">Contact</a>
-  <a href="#contact" class="btn btn-primary">Get in touch</a>
-</div>
 
 <main id="main">
 
-  <!-- HERO -->
-  <section class="hero">
-    <div class="hero-bg">
-      <img src="assets/hero-makati.jpg" alt="Makati skyline at dusk" fetchpriority="high">
-      <div class="hero-scrim"></div>
+  <!-- HERO + LOAD PATH: the tower (js/tower.js) stays pinned while these chapters scroll over it -->
+  <section class="load-path">
+    <div class="stage" id="stage">
+      <canvas id="tower" role="img" aria-label="3D model of a twenty-storey concrete tower on a podium, with a steel crown"></canvas>
     </div>
-    <div class="wrap hero-inner">
-      <span class="eyebrow eyebrow-light">Structural Design Engineers · Philippines</span>
-      <h1 class="hero-h1-light">Structure engineered to <span class="accent">endure.</span></h1>
-      <p class="hero-sub hero-sub-light">
-        We deliver efficient and reliable structural engineering solutions,
-        spanning steel and reinforced concrete structures, designed with safety,
-        efficiency, and constructability in mind.
-      </p>
-      <div class="hero-actions">
-        <a href="#contact" class="btn btn-primary">Start a Project <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-        <a href="#portfolio" class="btn btn-outline-light">View Portfolio</a>
+    <div class="steps">
+      <div class="step step-hero" data-step="hero">
+        <div class="step-text">
+          <h1>Structure engineered to endure.</h1>
+          <p>We deliver efficient and reliable structural engineering for steel and
+            reinforced concrete, designed with safety, efficiency, and constructability in mind.</p>
+          <div class="actions">
+            <a href="#contact" class="btn">Start a project</a>
+            <button type="button" class="btn btn-line" id="pushTower">Push the tower</button>
+          </div>
+        </div>
       </div>
-    </div>
-
-    <div class="wrap">
-      <div class="stat-row stat-row-light">
-        <div class="stat"><b>12+</b><span>Low to High-Rise Projects</span></div>
-        <div class="stat"><b>7</b><span>Years Combined Experience</span></div>
-        <div class="stat"><b>2</b><span>Licensed Principals</span></div>
+      <div class="step" data-step="slabs">
+        <div class="step-text">
+          <h2>Slabs take the load first.</h2>
+          <p>People, furniture, partitions, and the concrete itself all rest on the slab.
+            We design conventional and flat slabs.</p>
+        </div>
+      </div>
+      <div class="step" data-step="beams">
+        <div class="step-text">
+          <h2>Beams and girders collect it.</h2>
+          <p>Lift the slabs away and you see the grid that gathers each floor’s weight
+            and carries it across to the columns.</p>
+        </div>
+      </div>
+      <div class="step" data-step="columns">
+        <div class="step-text">
+          <h2>Columns bring it down.</h2>
+          <p>Every storey adds to the one below, so the columns at the base carry
+            the whole building.</p>
+        </div>
+      </div>
+      <div class="step" data-step="walls">
+        <div class="step-text">
+          <h2>Shear walls hold against wind and earthquake.</h2>
+          <p>Not every load points down. The core bends like a cantilever, stiff enough
+            to keep the tower’s sway in check. The lean here is exaggerated so you can see it.</p>
+        </div>
+      </div>
+      <div class="step" data-step="ground">
+        <div class="step-text">
+          <h2>The foundation hands it to the ground.</h2>
+          <p>A mat spreads the load and piles take it deeper. When every force has
+            somewhere to go, the building stands still.</p>
+        </div>
       </div>
     </div>
   </section>
 
-  <!-- MISSION / GOAL -->
-  <section class="mission" id="mission">
+  <!-- APPROACH -->
+  <section class="approach" id="mission">
     <div class="wrap">
-      <div class="section-head reveal">
-        <span class="eyebrow">Our Goal</span>
-        <h2>Structures designed to ensure life safety.</h2>
-        <p>Every member we design is sized for exactly what it needs to carry — no more,
-          no less — so it performs safely for its full intended service life without
-          inflating cost or construction time.</p>
+      <div class="split">
+        <h2>Sized for exactly what it needs to carry.</h2>
+        <p>No more, no less, so each member performs safely for its full service life
+          without inflating cost or construction time. Try it: drag the load along the beam
+          and watch how deep the beam has to be.</p>
       </div>
 
-      <div class="mission-grid">
-        <div class="mission-card reveal">
-          <span class="mission-index">01</span>
-          <h3>Safety First</h3>
+      <div class="beam">
+        <svg id="beamSvg" role="img" aria-label="Simply supported beam with a movable point load and its bending moment diagram"></svg>
+        <div class="beam-controls">
+          <label for="beamPos">Load position <output id="beamPosOut" for="beamPos"></output></label>
+          <input id="beamPos" type="range" min="0.3" max="5.7" step="0.1" value="3">
+          <label for="beamLoad">Load <output id="beamLoadOut" for="beamLoad"></output></label>
+          <input id="beamLoad" type="range" min="20" max="200" step="10" value="100">
+          <p class="beam-result">Beam depth needed <strong id="beamDepth"></strong></p>
+          <p class="fine">Illustration only, not for design. Point load on a 300 mm wide concrete
+            beam, φRn taken as 4 MPa, depth no less than span/16.</p>
+        </div>
+      </div>
+
+      <div class="principles">
+        <div>
+          <h3>Safety first</h3>
           <p>Every design follows all applicable requirements of NSCP 2015, ACI 318,
-            and AISC 360 — in full, not just the minimums.</p>
+            and AISC 360, in full and not just the minimums.</p>
         </div>
-        <div class="mission-card reveal">
-          <span class="mission-index">02</span>
-          <h3>Engineered Economy</h3>
-          <p>Members are sized from first-principles analysis and hand-verified
-            calculations — trimming excess concrete and steel that add cost without
-            adding capacity.</p>
+        <div>
+          <h3>Engineered economy</h3>
+          <p>First-principles analysis and hand-verified calculations trim the excess
+            concrete and steel that add cost without adding capacity.</p>
         </div>
-        <div class="mission-card reveal">
-          <span class="mission-index">03</span>
-          <h3>Fast, Not Careless</h3>
-          <p>We use commercially licensed software and have built our own in-house
-            tools to speed through repetitive calculations without cutting corners.</p>
+        <div>
+          <h3>Fast, not careless</h3>
+          <p>Commercially licensed software and our own in-house tools speed through
+            repetitive calculations without cutting corners.</p>
         </div>
       </div>
     </div>
@@ -119,135 +139,105 @@
   <!-- SERVICES -->
   <section class="services" id="services">
     <div class="wrap">
-      <div class="section-head reveal">
-        <span class="eyebrow">What We Do</span>
+      <div class="split">
         <h2>Structural engineering, scoped to your project.</h2>
-        <p>Full structural design support for reinforced concrete and steel systems —
-          from analysis and design through to signed and sealed construction
-          drawings — engaged as a specialist consultant on individual members or as
-          part of a project's broader design team.</p>
+        <p>Engage us as a specialist consultant on individual members, or as part of your
+          project’s broader design team, from analysis through to signed and sealed drawings.</p>
       </div>
+      <dl class="service-list">
+        <div>
+          <dt>Structural analysis and design</dt>
+          <dd>Slabs, beams, girders, columns, shear walls, mat foundations, and pile foundations,
+            for both reinforced concrete and steel structures, under NSCP 2015, ACI 318, and AISC 360.</dd>
+        </div>
+        <div>
+          <dt>Design and analysis reports</dt>
+          <dd>Comprehensive reports prepared for permitting, peer review, and coordination
+            with architects and MEP consultants.</dd>
+        </div>
+        <div>
+          <dt>Complete structural plans</dt>
+          <dd>Full sets of structural construction drawings, signed and sealed, ready for
+            permitting and construction.</dd>
+        </div>
+      </dl>
+    </div>
+  </section>
 
-      <div class="service-grid">
-        <div class="service-card reveal">
-          <span class="service-index">01</span>
-          <svg class="service-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="10" y="6" width="6" height="36"/><rect x="32" y="6" width="6" height="36"/><path d="M16 16h16M16 24h16M16 32h16"/></svg>
-          <h3>Structural Analysis &amp; Design</h3>
-          <p>Slabs, beams, girders, columns, shear walls, mat foundations, and pile
-            foundations, for both reinforced concrete and steel structures —
-            designed for safety, efficiency, and constructability under NSCP 2015,
-            ACI 318, and AISC 360.</p>
-        </div>
-        <div class="service-card reveal">
-          <span class="service-index">02</span>
-          <svg class="service-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M10 6h20l8 8v28H10z"/><path d="M30 6v8h8"/><path d="M16 24l5 5 11-11"/></svg>
-          <h3>Design &amp; Analysis Reports</h3>
-          <p>Comprehensive structural design and analysis reports prepared for permitting,
-            peer review, and coordination with architects and MEP consultants.</p>
-        </div>
-        <div class="service-card reveal">
-          <span class="service-index">03</span>
-          <svg class="service-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="8" y="6" width="26" height="34" rx="1"/><path d="M14 14h14M14 20h14M14 26h9"/><circle cx="34" cy="34" r="7"/><path d="M31 34l2 2 4-4"/></svg>
-          <h3>Complete Structural Plans</h3>
-          <p>Full sets of structural construction drawings — signed and sealed,
-            ready for permitting and construction.</p>
-        </div>
+  <!-- PROJECTS -->
+  <section class="portfolio" id="portfolio">
+    <div class="wrap split">
+      <h2>Projects our principals have worked on.</h2>
+      <p>Their work covered specific structural members: slabs and flat slabs, beams and girders,
+        columns and shear walls, shallow to deep foundations, and steel structures such as
+        canopies, ceiling catwalk supports, and tower crowns.</p>
+    </div>
+    <div class="project-strip" id="projectGrid" tabindex="0" role="region" aria-label="Projects, scrolls sideways"></div>
+    <div class="wrap project-foot">
+      <p class="fine">
+        These are not Statika Engineering Services projects. The structural work shown was completed
+        under Sysquared + Associates Inc., where our principals were employed at the time, scoped to
+        specific structural members and not sole design authorship. Project imagery courtesy of
+        respective developer and project websites, used for portfolio reference only.
+      </p>
+      <div class="strip-nav">
+        <button type="button" class="btn btn-line" id="stripPrev">Previous</button>
+        <button type="button" class="btn btn-line" id="stripNext">Next</button>
       </div>
     </div>
   </section>
 
-  <!-- ABOUT / COMPANY DETAILS -->
+  <!-- ABOUT -->
   <section class="about" id="about">
     <div class="wrap">
-      <div class="section-head reveal">
-        <span class="eyebrow">About Us</span>
-        <h2 style="text-transform:none;">Two licensed engineers. One standard for the work.</h2>
-        <p>We're a young firm — but our team's experience isn't. We were trained at
-          the Philippines' leading structural consultancy, intensively involved in
-          the design of mid- to high-rise developments across Metro Manila, and now
-          bring that same rigor directly to your project.</p>
+      <div class="split">
+        <h2>Two licensed engineers. One standard for the work.</h2>
+        <p>We’re a young firm, but our team’s experience isn’t. We trained at the Philippines’
+          leading structural consultancy, working on mid- to high-rise developments across
+          Metro Manila, and now bring that same rigor directly to your project.</p>
       </div>
-
-      <div class="team-grid">
-        <div class="team-card reveal">
-          <div class="team-photo has-photo">
-            <img src="assets/team/mar-anthony-alimoot.jpg" alt="Mar Anthony Alimo-ot">
+      <div class="team">
+        <article>
+          <img src="assets/team/mar-anthony-alimoot.jpg" alt="Mar Anthony Alimo-ot" width="600" height="600" loading="lazy">
+          <div>
+            <h3>Mar Anthony Alimo-ot</h3>
+            <p>Licensed Civil Engineer</p>
+            <ul>
+              <li>B.S. Civil Engineering, Central Philippine University, <em>Cum Laude</em></li>
+              <li>Registered Civil Engineer (RCE), PRC Philippines, since Nov. 2019</li>
+            </ul>
           </div>
-          <h3>Mar Anthony Alimo-ot</h3>
-          <span class="role">Licensed Civil Engineer</span>
-          <ul class="bio-list">
-            <li>B.S. Civil Engineering, Central Philippine University — <em>Cum Laude</em></li>
-            <li>Registered Civil Engineer (RCE), PRC Philippines — since Nov. 2019</li>
-          </ul>
-        </div>
-        <div class="team-card reveal">
-          <div class="team-photo has-photo">
-            <img src="assets/team/samantha-ilejay.jpg" alt="Samantha Ilejay">
+        </article>
+        <article>
+          <img src="assets/team/samantha-ilejay.jpg" alt="Samantha Ilejay" width="600" height="600" loading="lazy">
+          <div>
+            <h3>Samantha Ilejay</h3>
+            <p>Licensed Civil Engineer</p>
+            <ul>
+              <li>B.S. Civil Engineering, Central Philippine University</li>
+              <li>M.B.A., Hult International Business School, UK, <em>With Academic Distinction</em></li>
+              <li>Registered Civil Engineer (RCE), PRC Philippines, since Nov. 2019</li>
+            </ul>
           </div>
-          <h3>Samantha Ilejay</h3>
-          <span class="role">Licensed Civil Engineer</span>
-          <ul class="bio-list">
-            <li>B.S. Civil Engineering, Central Philippine University</li>
-            <li>M.B.A., Hult International Business School, UK — <em>With Academic Distinction</em></li>
-            <li>Registered Civil Engineer (RCE), PRC Philippines — since Nov. 2019</li>
-          </ul>
-        </div>
+        </article>
       </div>
-    </div>
-  </section>
-
-  <!-- PORTFOLIO -->
-  <section class="portfolio" id="portfolio">
-    <div class="wrap">
-      <div class="section-head reveal">
-        <span class="eyebrow">Prior Experience</span>
-        <h2 class="projects-title">Projects</h2>
-        <p>Below are selected projects our principals have worked on, subject to
-          specific design of certain structural members — slabs and flat slabs,
-          beams and girders, columns and shear walls, shallow to deep
-          foundations, and steel structures such as canopies, ceiling catwalk
-          supports, and tower crowns.</p>
-      </div>
-
-      <div class="project-grid" id="projectGrid">
-        <!-- project cards injected by JS from PROJECTS array -->
-      </div>
-
-      <p class="disclosure reveal">
-        Project imagery courtesy of respective developer and project websites, used
-        for portfolio reference only. These are not Statika Engineering
-        Services projects — the structural work shown was completed under Sysquared +
-        Associates Inc., where our principals were employed at the time, scoped to
-        specific structural members and not sole design authorship.
-      </p>
     </div>
   </section>
 
   <!-- CONTACT -->
   <section class="contact" id="contact">
     <div class="wrap contact-grid">
-      <div class="contact-info reveal">
-        <span class="eyebrow">Design With Us</span>
-        <h2 style="text-transform:none;">Tell us your goals. We'll craft the plan.</h2>
-        <p>Send over your project scope, drawings, or a rough idea — we'll follow up
-          within one business day to discuss fit, timeline, and next steps.</p>
-
-        <div class="contact-detail">
-          <div><b>Email</b>hello@alimootilejay.com</div>
-          <div><b>Location</b>Iloilo City, Philippines</div>
-          <div><b>Response Time</b>Within 1 business day</div>
-        </div>
-
-        <div class="social-row">
-          <a href="#" aria-label="Facebook"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 21v-8h2.7l.4-3.1h-3.1V8c0-.9.3-1.5 1.6-1.5H17V3.6C16.6 3.5 15.6 3.4 14.4 3.4c-2.5 0-4.2 1.5-4.2 4.3V10H7.5v3.1h2.7v8h3.3z"/></svg></a>
-          <a href="#" aria-label="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1"/></svg></a>
-          <a href="#" aria-label="TikTok"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.5 3c.4 2.2 1.9 3.7 4.2 3.9v3c-1.5 0-2.9-.5-4.1-1.3v6.7c0 3.3-2.4 5.7-5.6 5.7-3.1 0-5.6-2.4-5.6-5.6 0-3.1 2.5-5.6 5.6-5.6.4 0 .8 0 1.2.1v3.1a2.6 2.6 0 1 0 2 2.5V3h2.3z"/></svg></a>
-        </div>
+      <div>
+        <h2>Tell us your goals. We’ll craft the plan.</h2>
+        <p>Send your project scope, drawings, or a rough idea. We’ll follow up within one
+          business day to discuss fit, timeline, and next steps.</p>
+        <address>
+          <a href="mailto:hello@alimootilejay.com">hello@alimootilejay.com</a><br>
+          Iloilo City, Philippines
+        </address>
       </div>
 
-      <form class="reveal" id="contactForm">
-
-        <p class="form-intro">It's quick and easy — just fill out the form below, a few short steps at a time, so we can get back to you with the right plan for your project.</p>
+      <form id="contactForm">
 
         <div class="wizard-progress">
           <div class="wizard-progress-track"><div class="wizard-progress-fill" id="wizardProgressFill"></div></div>
@@ -255,7 +245,7 @@
         </div>
 
         <div class="form-section active">
-          <div class="form-section-title">01 &middot; Client Information</div>
+          <h3 class="form-section-title">Client Information</h3>
           <!-- Honeypot: invisible to real visitors (off-screen, unreachable by tab,
                untouched by autofill), but a plain form field simple bots will still fill in.
                If it has a value on submit, we quietly drop the submission. -->
@@ -303,7 +293,7 @@
         </div>
 
         <div class="form-section">
-          <div class="form-section-title">02 &middot; Project Details</div>
+          <h3 class="form-section-title">Project Details</h3>
           <div class="form-row">
             <div class="field">
               <label for="pname">Project Name or Working Title <span class="hint">(optional)</span></label>
@@ -349,7 +339,7 @@
         </div>
 
         <div class="form-section">
-          <div class="form-section-title">03 &middot; Scope of Work</div>
+          <h3 class="form-section-title">Scope of Work</h3>
           <div class="field">
             <label for="scope">Service Needed <span class="req">*</span></label>
             <select id="scope" name="scope" required>
@@ -416,7 +406,7 @@
         </div>
 
         <div class="form-section">
-          <div class="form-section-title">04 &middot; Timeline</div>
+          <h3 class="form-section-title">Timeline</h3>
           <div class="form-row">
             <div class="field">
               <label for="startdate">Target Construction Start Date <span class="hint">(approximate)</span></label>
@@ -430,7 +420,7 @@
         </div>
 
         <div class="form-section">
-          <div class="form-section-title">05 &middot; Additional Notes</div>
+          <h3 class="form-section-title">Additional Notes</h3>
           <div class="field">
             <label for="msg">Additional Notes <span class="hint">(optional)</span></label>
             <textarea id="msg" name="msg" placeholder="Anything else we should know — specific structural concerns, constraints, or questions?"></textarea>
@@ -452,10 +442,11 @@
           </div>
         </div>
 
+        <p class="form-status" id="formStatus" role="status" tabindex="-1" hidden></p>
         <div class="form-nav">
           <button type="button" class="btn btn-outline" id="formBack">Back</button>
           <button type="button" class="btn btn-primary" id="formNext">Next</button>
-          <button type="submit" class="btn btn-primary" id="formSubmit">Send Inquiry</button>
+          <button type="submit" class="btn btn-primary" id="formSubmit">Send inquiry</button>
         </div>
       </form>
     </div>
@@ -464,14 +455,17 @@
 </main>
 
 <footer>
-  <div class="wrap footer-row">
-    <span>&copy; <span id="year"></span> Statika Engineering Services. All rights reserved.</span>
+  <div class="wrap">
+    <span>&copy; <span id="year">2026</span> Statika Engineering Services. All rights reserved.</span>
+    <a href="#main">Back to top</a>
   </div>
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/supabaseClient.js"></script>
 <script src="js/main.js"></script>
+<script src="js/beam.js"></script>
+<script type="module" src="js/tower.js"></script>
 
 </body>
 </html>

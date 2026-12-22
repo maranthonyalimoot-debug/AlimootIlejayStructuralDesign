@@ -1,30 +1,19 @@
 // ---- Service worker registration ----
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js'));
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 }
 
-// ---- Header scroll state ----
-const header = document.getElementById('siteHeader');
-const onScroll = () => header.classList.toggle('scrolled', window.scrollY > 40);
-document.addEventListener('scroll', onScroll, {passive:true});
-onScroll();
-
-// ---- Mobile drawer ----
+// ---- Mobile menu ----
 const menuToggle = document.getElementById('menuToggle');
-const drawer = document.getElementById('mobileDrawer');
-const drawerClose = document.getElementById('drawerClose');
-const openDrawer = () => { drawer.classList.add('open'); menuToggle.setAttribute('aria-expanded', true); };
-const closeDrawer = () => { drawer.classList.remove('open'); menuToggle.setAttribute('aria-expanded', false); };
-menuToggle.addEventListener('click', openDrawer);
-drawerClose.addEventListener('click', closeDrawer);
-drawer.querySelectorAll('a').forEach(a => a.addEventListener('click', closeDrawer));
-
-// ---- Reveal on scroll ----
-const revealEls = document.querySelectorAll('.reveal');
-const io = new IntersectionObserver((entries) => {
-  entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('in'); });
-}, {threshold:.15});
-revealEls.forEach(el => io.observe(el));
+const siteNav = document.getElementById('siteNav');
+const setMenu = (open) => {
+  siteNav.classList.toggle('open', open);
+  menuToggle.setAttribute('aria-expanded', open);
+  menuToggle.textContent = open ? 'Close' : 'Menu';
+};
+menuToggle.addEventListener('click', () => setMenu(!siteNav.classList.contains('open')));
+siteNav.addEventListener('click', (e) => { if (e.target.closest('a')) setMenu(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
 
 // ---- Footer year ----
 document.getElementById('year').textContent = new Date().getFullYear();
@@ -42,6 +31,14 @@ document.getElementById('year').textContent = new Date().getFullYear();
   const submitBtn = document.getElementById('formSubmit');
   let current = 0;
 
+  const status = document.getElementById('formStatus');
+  function showStatus(text, isError) {
+    status.textContent = text;
+    status.classList.toggle('is-error', !!isError);
+    status.hidden = !text;
+    if (text) status.focus({ preventScroll: true });
+  }
+
   function showStep(i) {
     steps.forEach((step, idx) => step.classList.toggle('active', idx === i));
     // Set explicit values (not '') so these always win over the CSS default
@@ -51,7 +48,6 @@ document.getElementById('year').textContent = new Date().getFullYear();
     submitBtn.style.display = i === steps.length - 1 ? 'inline-flex' : 'none';
     progressFill.style.width = `${((i + 1) / steps.length) * 100}%`;
     stepLabel.textContent = `Step ${i + 1} of ${steps.length}`;
-    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function stepIsValid(i) {
@@ -65,15 +61,31 @@ document.getElementById('year').textContent = new Date().getFullYear();
     return true;
   }
 
+  // Only when the visitor changes step: bring the form's top back if it scrolled off,
+  // and put focus in the new step.
+  function goTo(i) {
+    current = Math.max(0, Math.min(i, steps.length - 1));
+    showStatus('');
+    showStep(current);
+    if (form.getBoundingClientRect().top < 0) form.scrollIntoView({ block: 'start' });
+    steps[current].querySelector('.field:not(.field-hp) :is(input, select, textarea)')?.focus({ preventScroll: true });
+  }
+
+  // Enter in a text field should move on, not submit a half-finished form.
+  form.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT' && current < steps.length - 1) {
+      e.preventDefault();
+      nextBtn.click();
+    }
+  });
+
   nextBtn.addEventListener('click', () => {
     if (!stepIsValid(current)) return;
-    current = Math.min(current + 1, steps.length - 1);
-    showStep(current);
+    goTo(current + 1);
   });
 
   backBtn.addEventListener('click', () => {
-    current = Math.max(current - 1, 0);
-    showStep(current);
+    goTo(current - 1);
   });
 
   showStep(current);
@@ -204,6 +216,8 @@ document.getElementById('year').textContent = new Date().getFullYear();
     showStep(current);
   }
 
+  const THANKS = 'Inquiry sent. We\u2019ll follow up within one business day.';
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const formData = new FormData(form);
@@ -211,8 +225,8 @@ document.getElementById('year').textContent = new Date().getFullYear();
     // Honeypot: real visitors never see or reach this field. If it's filled,
     // silently pretend to succeed instead of alerting a bot to the filter.
     if ((formData.get('companyWebsite') || '').toString().trim()) {
-      alert('Thanks — your inquiry has been received. We\'ll follow up within 1 business day.');
       resetWizard();
+      showStatus(THANKS);
       return;
     }
 
@@ -220,10 +234,10 @@ document.getElementById('year').textContent = new Date().getFullYear();
     try {
       const { error } = await sb.from('inquiries').insert(inquiryRowFromForm(formData));
       if (error) throw error;
-      alert('Thanks — your inquiry has been received. We\'ll follow up within 1 business day.');
       resetWizard();
+      showStatus(THANKS);
     } catch (err) {
-      alert('Sorry — something went wrong sending your inquiry. Please try again, or email us directly.');
+      showStatus('Your inquiry was not sent. Check your connection and try again, or email hello@alimootilejay.com.', true);
     } finally {
       submitBtn.disabled = false;
     }
@@ -233,17 +247,17 @@ document.getElementById('year').textContent = new Date().getFullYear();
 // ---- Portfolio data + rendering ----
 // Photo credits: developer/project marketing photos, used for portfolio reference only.
 const PROJECTS = [
-  {name:"Park Central Towers", dev:"Ayala Land Premier", devLogo:"assets/logos/AyalaLandPremier.png", photo:"assets/buildings/PCT.jpg", creditUrl:"https://www.ayalalandpremier.com/properties/park-central-towers"},
-  {name:"Sentria Storeys Vermosa", dev:"Avida Land", devLogo:"assets/logos/Avida.png", photo:"assets/buildings/Vermosa.jpg", creditUrl:"https://www.avidaland.com/properties/sentria-storeys-vermosa"},
-  {name:"The Heights Katipunan", dev:"Avida Land", devLogo:"assets/logos/Avida.png", photo:"assets/buildings/TheHeights.jpg", creditUrl:"https://peopleasia.ph/avida-lands-the-heights-to-rise-in-katipunan/"},
-  {name:"The East Village at Davao Global Township", dev:"Cebu Land Inc.", devLogo:"assets/logos/CebuLand.png", photo:"assets/buildings/DGT.jpg", creditUrl:"https://www.dgt.com.ph/the-east-village/"},
-  {name:"Bauhinia Tower", dev:"Shang Properties", devLogo:"assets/logos/Shang.png", photo:"assets/buildings/Bauhinia.jpg", creditUrl:"https://shangpropertiesinternationalsales.com"},
-  {name:"Parklinks South Tower", dev:"Ayala Land Premier", devLogo:"assets/logos/AyalaLandPremier.png", photo:"assets/buildings/PST.jpg", creditUrl:"https://www.ayalalandpremier.com/properties/parklinks-north-and-south-towers"},
-  {name:"Park McKinley West", dev:"Megaworld", devLogo:"assets/logos/Megaworld.png", photo:"assets/buildings/ParkMcKinley.jpg", creditUrl:"https://www.ayalalandpremier.com/properties/park-central-towers"},
-  {name:"Parklinks Retail", dev:"Ayala Land Premier", devLogo:"assets/logos/AyalaLandPremier.png", photo:"assets/buildings/ParklinksRetail.jpg", creditUrl:"https://ayalaland.com/blog/parklinks-mall-to-open-in-2027"},
-  {name:"Banyan Tree Residences Manila Bay", dev:"Federal Land", devLogo:"assets/logos/FederalLand.png", photo:"assets/buildings/BanyanTree.jpg", creditUrl:"https://www.banyantree-manilabay.com/"},
-  {name:"La Cassia Residences", dev:"Megaworld", devLogo:"assets/logos/Megaworld.png", photo:"assets/buildings/LaCassia.jpg", creditUrl:"https://megaworldprojectsph.com/la-cassia-residences/"},
-  {name:"Zadia Tower 4", dev:"Greenfield Development Corp.", devLogo:"assets/logos/Greenfield.png", photo:"assets/buildings/Zadia.jpg", creditUrl:"https://www.ayalalandpremier.com/properties/parklinks-north-and-south-towers"},
+  {name:"Park Central Towers", dev:"Ayala Land Premier", photo:"assets/buildings/PCT.jpg", size:[850,646], creditUrl:"https://www.ayalalandpremier.com/properties/park-central-towers"},
+  {name:"Sentria Storeys Vermosa", dev:"Avida Land", photo:"assets/buildings/Vermosa.jpg", size:[1200,864], creditUrl:"https://www.avidaland.com/properties/sentria-storeys-vermosa"},
+  {name:"The Heights Katipunan", dev:"Avida Land", photo:"assets/buildings/TheHeights.jpg", size:[1383,864], creditUrl:"https://peopleasia.ph/avida-lands-the-heights-to-rise-in-katipunan/"},
+  {name:"The East Village at Davao Global Township", dev:"Cebu Land Inc.", photo:"assets/buildings/DGT.jpg", size:[761,864], creditUrl:"https://www.dgt.com.ph/the-east-village/"},
+  {name:"Bauhinia Tower", dev:"Shang Properties", photo:"assets/buildings/Bauhinia.jpg", size:[726,864], creditUrl:"https://shangpropertiesinternationalsales.com"},
+  {name:"Parklinks South Tower", dev:"Ayala Land Premier", photo:"assets/buildings/PST.jpg", size:[1600,775], creditUrl:"https://www.ayalalandpremier.com/properties/parklinks-north-and-south-towers"},
+  {name:"Park McKinley West", dev:"Megaworld", photo:"assets/buildings/ParkMcKinley.jpg", size:[1057,864], creditUrl:"https://www.ayalalandpremier.com/properties/park-central-towers"},
+  {name:"Parklinks Retail", dev:"Ayala Land Premier", photo:"assets/buildings/ParklinksRetail.jpg", size:[1600,860], creditUrl:"https://ayalaland.com/blog/parklinks-mall-to-open-in-2027"},
+  {name:"Banyan Tree Residences Manila Bay", dev:"Federal Land", photo:"assets/buildings/BanyanTree.jpg", size:[1510,864], creditUrl:"https://www.banyantree-manilabay.com/"},
+  {name:"La Cassia Residences", dev:"Megaworld", photo:"assets/buildings/LaCassia.jpg", size:[1226,864], creditUrl:"https://megaworldprojectsph.com/la-cassia-residences/"},
+  {name:"Zadia Tower 4", dev:"Greenfield Development Corp.", photo:"assets/buildings/Zadia.jpg", size:[1000,688], creditUrl:"https://www.ayalalandpremier.com/properties/parklinks-north-and-south-towers"},
 ];
 
 const grid = document.getElementById('projectGrid');
@@ -253,24 +267,31 @@ function creditLabel(url){
   catch { return url; }
 }
 
-function render(){
-  grid.innerHTML = '';
-  PROJECTS.forEach(p => {
-    const card = document.createElement('div');
-    card.className = 'project-card reveal in';
-    card.innerHTML = `
-      <div class="project-media"><img src="${p.photo}" alt="${p.name}" loading="lazy"></div>
-      <div class="project-info">
-        <div class="project-name-row">
-          <img class="dev-logo" src="${p.devLogo}" alt="${p.dev} logo" loading="lazy">
-          <div class="project-name-col">
-            <h3>${p.name}</h3>
-            <span class="dev-name">${p.dev}</span>
-          </div>
-        </div>
-        <a class="photo-credit" href="${p.creditUrl}" target="_blank" rel="noopener noreferrer">Photo: ${creditLabel(p.creditUrl)}</a>
-      </div>`;
-    grid.appendChild(card);
-  });
+grid.innerHTML = PROJECTS.map(p => `
+  <figure>
+    <img src="${p.photo}" alt="${p.name}" width="${p.size[0]}" height="${p.size[1]}" style="aspect-ratio:${p.size[0]}/${p.size[1]}" loading="lazy">
+    <figcaption>
+      <h3>${p.name}</h3>
+      <p>${p.dev}</p>
+      <a href="${p.creditUrl}" target="_blank" rel="noopener noreferrer">Photo: ${creditLabel(p.creditUrl)}</a>
+    </figcaption>
+  </figure>`).join('');
+
+// Previous / Next step one project at a time; swiping and the arrow keys work natively.
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+function stepProjects(dir) {
+  const inset = parseFloat(getComputedStyle(grid).scrollPaddingLeft) || 0;
+  const stops = [...grid.children].map(el => el.offsetLeft - grid.offsetLeft - inset);
+  const here = grid.scrollLeft;
+  const next = dir > 0 ? stops.find(s => s > here + 8) : stops.filter(s => s < here - 8).pop();
+  grid.scrollTo({ left: next ?? (dir > 0 ? grid.scrollWidth : 0), behavior: calm.matches ? 'auto' : 'smooth' });
 }
-render();
+const prevBtn = document.getElementById('stripPrev'), nextProject = document.getElementById('stripNext');
+prevBtn.addEventListener('click', () => stepProjects(-1));
+nextProject.addEventListener('click', () => stepProjects(1));
+function stripEnds() {
+  prevBtn.disabled = grid.scrollLeft < 4;
+  nextProject.disabled = grid.scrollLeft > grid.scrollWidth - grid.clientWidth - 4;
+}
+grid.addEventListener('scroll', stripEnds, { passive: true });
+new ResizeObserver(stripEnds).observe(grid);
