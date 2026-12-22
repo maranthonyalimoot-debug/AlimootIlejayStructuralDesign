@@ -7,7 +7,10 @@ name = "dual-system-checker"
 version = "0.1.0"
 description = "NSCP 2015 response spectrum scaling and dual system 25% frame check"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["comtypes>=1.4; sys_platform == 'win32'"]
+
+[project.scripts]
+dual-system = "dual_system.cli:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]

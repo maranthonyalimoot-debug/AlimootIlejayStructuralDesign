@@ -1,0 +1,22 @@
+{
+  "zone_factor": 0.4,
+  "ca": 0.44,
+  "cv": 0.64,
+  "nv": 1.0,
+  "importance": 1.0,
+  "r": 8.5,
+  "ct": 0.0488,
+  "is_regular": false,
+  "spectrum": "code",
+  "basis": "storey",
+  "frame_column_group": "MOMENT FRAMES",
+  "modal_case": "Modal",
+  "base_storey": null,
+  "exclude_storeys": [],
+  "height": null,
+  "weight": null,
+  "directions": {
+    "X": {"rsa_case": "RSX", "static_case": "EQX"},
+    "Y": {"rsa_case": "RSY", "static_case": "EQY"}
+  }
+}
