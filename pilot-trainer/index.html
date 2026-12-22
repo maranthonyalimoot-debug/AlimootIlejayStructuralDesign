@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pilot aptitude trainer</title>
+<meta name="claude:search" content="Two practice games in the style of pilot screening tests. In Directions, arrows flash one after another and the player keeps track of which way the airplane is facing. In Multitasking, the player moves a box away from falling rocks while solving timed math problems. Bright sky-blue page with an airliner and a compass. Also called a cadet pilot aptitude test, heading test or psychomotor game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light;--sky:#7cc8f3;--deep:#06263f;--mid:#0f5f97;--white:#fff;--hot:#ff6a2b;--good:#0a7a4a;--bad:#c22a12}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--sky);color:var(--deep);font:16px/1.5 B612,Verdana,sans-serif;overflow-x:clip}
+[hidden]{display:none!important}
+h1,h2,p{margin:0}
+h1{font-size:clamp(32px,6vw,52px);line-height:1.05;letter-spacing:-.02em}
+h2{font-size:24px;line-height:1.15}
+button{font:700 16px/1.2 B612,Verdana,sans-serif;color:var(--deep);background:var(--white);border:0;border-radius:10px;min-height:48px;padding:10px 18px;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+button:hover{background:#e4f4fe}
+button.go{background:var(--hot)}button.go:hover{background:#ff8450}
+button:focus-visible{outline:3px solid var(--deep);outline-offset:3px}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+
+/* menu */
+#menu{min-height:100%;display:flex;flex-direction:column}
+.hero{position:relative;overflow:hidden;flex:1 0 330px;padding:clamp(24px,5vw,56px) max(5vw,16px);background:linear-gradient(#3aa3e3,#a9ddf8)}
+.hero>svg{position:absolute;inset:0;width:100%;height:100%}
+.hero div{position:relative;max-width:460px}
+.hero p{margin-top:12px;max-width:34ch}
+.games{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.games section{padding:28px max(5vw,16px) 36px;background:var(--white);display:flex;flex-direction:column;gap:14px}
+.games section+section{background:var(--deep);color:var(--white)}
+.games p{max-width:46ch}.games .row{margin-top:auto}
+.games section:first-child button:not(.go){background:#d5edfb}
+.level{background:var(--mid);color:var(--white);padding:16px max(5vw,16px);display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.level button[aria-pressed=false]{background:transparent;color:var(--white);box-shadow:inset 0 0 0 2px #ffffff80}
+.level span{flex:1 1 240px}
+
+/* play */
+#play{height:100%;min-height:540px;display:flex;flex-direction:column}
+.hud{display:flex;align-items:center;gap:8px 20px;background:var(--deep);color:var(--white);padding:8px max(3vw,12px)}
+.hud b{font-variant-numeric:tabular-nums}.hud button{margin-left:auto;min-height:44px}
+.bar{height:8px;background:#ffffff80}.bar i{display:block;height:100%;width:100%;background:var(--hot)}
+.stage{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+.msg{min-height:28px;text-align:center;font-weight:700}
+
+/* directions */
+#dir{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:center;justify-items:center;gap:12px 24px;padding:16px;max-width:1000px;width:100%;margin:auto}
+.sign{width:min(100%,250px);aspect-ratio:1;background:var(--deep);border-radius:22px;border:6px solid var(--white);display:grid;place-items:center}
+.sign svg{width:76%;height:76%}
+#dir .msg{margin-top:12px}
+.left{width:100%;display:grid;justify-items:center}
+#rose{position:relative;width:min(100%,460px,68vh);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#c9eafb 0 38%,#ffffffa0 38.4% 39.4%,transparent 39.8%)}
+#rose>svg{position:absolute;inset:26%;width:48%;height:48%}
+#rose button{position:absolute;width:24%;height:19%;min-height:44px;padding:0;translate:-50% -50%;border-radius:14px;font-size:clamp(13px,2.4vw,18px)}
+#rose.eight button{width:21%;height:17%}
+button.ok,button.ok:hover{background:var(--good)!important;color:var(--white)}
+button.no,button.no:hover{background:var(--bad)!important;color:var(--white)}
+
+/* multitasking */
+#multi{flex:1;min-height:0;display:flex;flex-direction:column}
+#field{flex:1;min-height:0;position:relative}
+#field canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.math{background:var(--white);padding:8px 16px 0;text-align:center}
+.q{font-size:clamp(24px,5vw,34px);font-weight:700;line-height:1.3;font-variant-numeric:tabular-nums}
+.q output{display:inline-block;min-width:3.2ch;padding:0 6px;border-bottom:4px solid var(--hot);text-align:left}
+.pad{background:var(--white);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.2fr) minmax(0,1fr);gap:8px;padding:6px max(2vw,10px) 12px}
+.pad button{touch-action:none;background:#d5edfb;padding:0}
+.pad .mv{background:var(--mid);color:var(--white);font-size:28px;-webkit-touch-callout:none}
+.pad .mv.on{background:var(--deep)}
+.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.keys button{min-height:44px;font-size:19px}
+.keys button.go{background:var(--hot);font-size:15px}
+
+/* overlay */
+#over{position:absolute;inset:0;z-index:2;overflow:auto;background:var(--sky);display:grid;padding:20px 16px}
+#card{margin:auto;width:100%;max-width:620px;display:grid;gap:16px}
+#card h2{font-size:clamp(28px,5vw,40px)}
+.big{display:flex;flex-wrap:wrap;gap:8px 32px}.big div{font-size:14px}.big b{display:block;font-size:34px;line-height:1.1}
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px}
+.steps li{background:var(--white);border-radius:8px;padding:6px;text-align:center;font-size:13px;line-height:1.35}
+.steps svg{width:30px;height:30px;display:block;margin:auto}
+.steps .x{background:var(--bad);color:var(--white)}
+@media(max-width:600px){
+ .games{grid-template-columns:minmax(0,1fr)}
+ .hero{flex-basis:350px}.hero>svg{top:110px;height:calc(100% - 110px)}
+ #dir{grid-template-columns:minmax(0,1fr);align-content:space-evenly;padding:10px}
+ .sign{width:min(38vw,20vh)}#rose{width:min(92vw,48vh)}
+ .hud{font-size:14px;gap:4px 14px}
+}
+</style>
+</head>
+<body>
+<main id="menu">
+  <header class="hero">
+    <svg viewBox="0 0 1000 420" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+      <g fill="#fff"><path opacity=".45" d="M520 80q20-40 62-24 30-40 76-8 44-10 52 32z"/><path opacity=".6" d="M80 400q30-60 90-34 40-62 112-14 60-18 78 48z"/>
+      <path opacity=".9" d="M560 430q10-70 86-58 42-74 126-28 60-46 116 14 82-16 112 72z"/></g>
+      <g transform="translate(790 205) rotate(52) scale(1.75)"><use href="#plane" transform="translate(-22 26)" style="filter:brightness(0)" opacity=".13"/><use href="#plane"/></g>
+    </svg>
+    <div><h1>Pilot aptitude trainer</h1><p>Two quick games that train the skills pilot screening tests look for.</p></div>
+  </header>
+  <div class="level" id="levels" role="group" aria-label="Difficulty">
+    <button data-d="0">Easy</button><button data-d="1">Normal</button><button data-d="2">Hard</button><span id="lvtext"></span>
+  </div>
+  <div class="games">
+    <section><h2>Directions</h2><p>You start facing north. Each arrow is a turn from the way you are facing now. After every arrow, answer which direction the airplane faces.</p><p id="best0"></p>
+      <div class="row"><button class="go" data-go="dir">Start test</button><button data-go="dir" data-p="1">Practice</button></div></section>
+    <section><h2>Multitasking</h2><p>Move the box clear of the falling rocks and solve math problems at the same time. Your weaker task counts for more, so keep both going.</p><p id="best1"></p>
+      <div class="row"><button class="go" data-go="multi">Start test</button><button data-go="multi" data-p="1">Practice</button></div></section>
+  </div>
+</main>
+
+<main id="play" hidden>
+  <div class="hud"><span id="h1"></span><span id="h2"></span><button id="pause">Pause</button></div>
+  <div class="bar"><i id="bar"></i></div>
+  <div class="stage">
+    <div id="dir">
+      <div class="left"><div class="sign" id="sign"></div><p class="msg" id="dmsg" role="status"></p></div>
+      <div id="rose"></div>
+    </div>
+    <div id="multi">
+      <div id="field"><canvas id="cv" aria-label="Box and falling rocks"></canvas></div>
+      <div class="math"><div class="q"><span id="q"></span> = <output id="ans"></output></div><p class="msg" id="mmsg" role="status"></p></div>
+      <div class="pad"><button class="mv" data-mv="-1" aria-label="Move left">◀</button><div class="keys" id="keys"></div><button class="mv" data-mv="1" aria-label="Move right">▶</button></div>
+    </div>
+    <div id="over" hidden><div id="card"></div></div>
+  </div>
+</main>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="body" x1="0" x2="1"><stop stop-color="#fff"/><stop offset=".55" stop-color="#f4fafd"/><stop offset="1" stop-color="#a9c3d3"/></linearGradient>
+  <g id="plane">
+    <path fill="#d9e8f0" d="M-7-18 -88 26v13L-7 18zM7-18 88 26v13L7 18z"/><path fill="#b4cbd8" d="M7-2 88 33v6L7 18z"/>
+    <path fill="#ff6a2b" d="M-88 26l-9-5v21l9-3zM88 26l9-5v21l-9-3z"/>
+    <path fill="#0f5f97" d="M-46-8h13v24h-13zM33-8h13v24H33z"/>
+    <path fill="#d9e8f0" d="M-4 62-32 82v9L0 82l32 9v-9L4 62z"/>
+    <path fill="url(#body)" d="M0-96c9 8 12 22 12 38V44c0 18-5 34-12 48-7-14-12-30-12-48V-58c0-16 3-30 12-38z"/>
+    <path fill="#06263f" d="M-8-72Q0-82 8-72L6-65Q0-69-6-65z"/><path fill="#ff6a2b" d="M-3 54h6L2 96h-4z"/>
+  </g>
+</defs></svg>
+
+<script>
+{
+const $=i=>document.getElementById(i),R=Math.random,ri=(a,b)=>a+Math.floor(R()*(b-a+1)),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+let store={};try{store=JSON.parse(localStorage.getItem('pilot-trainer'))||{}}catch{}
+const save=()=>{try{localStorage.setItem('pilot-trainer',JSON.stringify(store))}catch{}};
+const LV=['Easy','Normal','Hard'];
+let D=[0,1,2].includes(store.d)?store.d:1,G=null,kind='',prac=false,paused=false,held=new Set(),last=0;
+
+/* ---------- menu ---------- */
+const LT=['Arrows stay on screen and the airplane shows its heading. Slower rocks, simple sums.',
+ 'Arrows flash and vanish, and cloud hides the airplane. Faster rocks, harder math.',
+ 'Very short flashes, 45° turns and eight directions. Heavy rocks and multi-step math.'];
+function menu(){
+  G=null;paused=false;held.clear();$('play').hidden=true;$('menu').hidden=false;
+  document.querySelectorAll('#levels button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.d===D));
+  $('lvtext').textContent=LT[D];
+  ['dir','multi'].forEach((k,i)=>{const b=store[k+D];$('best'+i).textContent=b==null?'No '+LV[D].toLowerCase()+' score yet':'Best on '+LV[D].toLowerCase()+': '+b+' / 100'});
+}
+$('levels').onclick=e=>{const b=e.target.closest('button');if(b){D=+b.dataset.d;store.d=D;save();menu()}};
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>start(b.dataset.go,!!b.dataset.p));
+
+function start(k,p){
+  kind=k;prac=p;paused=false;held.clear();
+  $('menu').hidden=true;$('play').hidden=false;$('over').hidden=true;$('pause').hidden=false;
+  $('dir').hidden=k!=='dir';$('multi').hidden=k!=='multi';scrollTo(0,0);document.activeElement?.blur();
+  k==='dir'?dirStart():multiStart();
+}
+function card(html){$('card').innerHTML=html;$('over').hidden=false;$('pause').hidden=true;
+  $('card').querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>({menu,resume,again:()=>start(kind,prac),real:()=>start(kind,false)})[b.dataset.a]());
+  $('card').querySelector('button')?.focus()}
+function pause(){if(!G||G.done||paused)return;paused=true;held.clear();document.querySelectorAll('.mv').forEach(b=>b.classList.remove('on'));
+  card('<h2>Paused</h2><p>'+(kind==='dir'?'Keep your heading in mind. The same arrow comes back when you resume.':'The rocks and the math timer are stopped.')+'</p><div class="row"><button class="go" data-a="resume">Resume</button><button data-a="again">Restart</button><button data-a="menu">Quit to menu</button></div>')}
+function resume(){paused=false;$('over').hidden=true;$('pause').hidden=false;document.activeElement?.blur();if(kind==='dir'&&G.phase==='ask'){G.shown=0;showArrow(true)}}
+$('pause').onclick=pause;
+addEventListener('blur',pause);document.addEventListener('visibilitychange',()=>document.hidden&&pause());
+function record(score){if(prac)return false;const k=kind+D,best=store[k]==null||score>store[k];if(best){store[k]=score;save()}return best}
+const buttons=()=>'<div class="row">'+(prac?'<button class="go" data-a="real">Start test</button><button data-a="again">Practice again</button>':'<button class="go" data-a="again">Try again</button>')+'<button data-a="menu">Menu</button></div>';
+
+/* ---------- game 1: directions ---------- */
+const DIRS=['North','North-east','East','South-east','South','South-west','West','North-west'],SH=['N','NE','E','SE','S','SW','W','NW'];
+/* turn is in 45 degree steps */
+const TURN={0:['Straight ahead','M50 88V20M26 42 50 16 74 42'],2:['Turn right','M28 88V46H80M58 22 84 46 58 70'],'-2':['Turn left','M72 88V46H20M42 22 16 46 42 70'],
+ 4:['Turn around','M72 88V44a21 21 0 0 0-42 0V74M10 56 30 80 50 56'],1:['Slight right (45°)','M34 90V62L74 22M42 18H78V54'],'-1':['Slight left (45°)','M66 90V62L26 22M58 18H22V54']};
+const arrow=(t,c='#fff')=>`<svg viewBox="0 0 100 100" role="img" aria-label="${TURN[t][0]}" data-turn="${t}"><path d="${TURN[t][1]}" fill="none" stroke="${c}" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+const DC=[{n:20,flash:0,limit:10},{n:30,flash:.9,limit:5},{n:40,flash:.5,limit:3.5}];
+function dirStart(){
+  const eight=D===2&&!prac;
+  G={i:-1,h:0,rot:0,log:[],phase:'gap',t:1.6,streak:0,speed:1,seq:prac?[0,2,0,-2,4,2]:null,...(prac?{n:6,flash:0,limit:0}:DC[D])};
+  $('rose').className=eight?'eight':'';
+  $('rose').innerHTML=`<svg viewBox="-110 -110 220 220" aria-hidden="true"><g id="pl"><use href="#plane"/></g>${G.flash?'<g id="cloud" fill="#fff"><path d="M-104 44q-8-44 34-46 4-54 58-46 34-34 70 2 48 0 46 46 20 44-34 50h-140q-30 2-34-6z"/><path fill="#d3e6f1" d="M-104 44q30 14 60 0 40 18 80 0 40 14 72-8-4 20-38 14h-140q-30 2-34-6z"/></g>':''}</svg>`+
+   DIRS.map((d,i)=>i%2&&!eight?'':`<button data-h="${i}" aria-label="${d}" style="left:${50+Math.sin(i*Math.PI/4)*38.5}%;top:${50-Math.cos(i*Math.PI/4)*38.5}%">${eight?SH[i]:d}</button>`).join('');
+  $('cloud')?.setAttribute('visibility','hidden');
+  $('sign').innerHTML='';$('dmsg').textContent='You are facing north';dirHud();
+}
+function dirHud(){$('h1').innerHTML=`Arrow <b>${Math.min(Math.max(G.i+1,1),G.n)}</b> of ${G.n}`;$('h2').innerHTML=prac?'Practice':`Correct <b>${G.log.filter(l=>l.ok).length}</b>`}
+function nextTurn(){
+  if(G.seq)return G.seq[G.i];
+  const bag=D===2?[0,0,2,2,-2,-2,4,1,1,-1,-1]:[0,0,0,2,2,2,-2,-2,-2,4,4];return bag[ri(0,bag.length-1)];
+}
+function showArrow(on){$('sign').innerHTML=on?arrow(G.turn):''}
+function clearMarks(){document.querySelectorAll('#rose button').forEach(b=>b.classList.remove('ok','no'))}
+function dirNext(){
+  clearMarks();
+  if(++G.i>=G.n)return dirEnd();
+  G.turn=nextTurn();G.prev=G.h;G.h=(G.h+G.turn+8)%8;G.phase='ask';G.t=0;G.shown=0;G.lim=G.limit*G.speed;
+  $('cloud')?.setAttribute('visibility','visible');if(G.flash)$('pl').setAttribute('visibility','hidden');showArrow(true);dirHud();
+  $('dmsg').textContent=prac?`${TURN[G.turn][0]}. You were facing ${DIRS[G.prev].toLowerCase()}.`:'Which way now?';
+}
+function answer(h){
+  if(kind!=='dir'||!G||paused||G.phase!=='ask')return;
+  const btn=$('rose').querySelector(`[data-h="${h}"]`);if(h!=null&&!btn)return;
+  const ok=h===G.h;
+  if(prac&&!ok){btn.classList.add('no');setTimeout(()=>btn.classList.remove('no'),500);$('dmsg').textContent=`Not quite. From ${DIRS[G.prev].toLowerCase()}, ${TURN[G.turn][0].toLowerCase()}.`;return}
+  G.log.push({turn:G.turn,h:G.h,a:h,ok,t:G.t});
+  btn?.classList.add(ok?'ok':'no');if(!ok)$('rose').querySelector(`[data-h="${G.h}"]`).classList.add('ok');
+  G.streak=ok?G.streak+1:0;if(ok&&G.streak%5===0)G.speed=Math.max(.6,G.speed*.92);
+  G.rot+=G.turn*45;if(!G.flash)$('pl').setAttribute('transform',`rotate(${G.rot})`);
+  showArrow(false);G.phase='gap';G.t=ok?.45:1.7;
+  $('dmsg').textContent=ok?'Correct':(h==null?'Too slow. ':'')+`You now face ${DIRS[G.h].toLowerCase()}`;dirHud();
+}
+$('rose').onclick=e=>{const b=e.target.closest('button');if(b)answer(+b.dataset.h)};
+function dirTick(dt){
+  if(G.phase==='gap'){G.t-=dt;$('bar').style.width='100%';if(G.t<=0)dirNext();return}
+  G.t+=dt;G.shown+=dt;
+  if(G.flash&&G.shown>G.flash*G.speed&&$('sign').firstChild)showArrow(false);
+  if(G.lim){$('bar').style.width=clamp(100-G.t/G.lim*100,0,100)+'%';if(G.t>=G.lim)answer(null)}
+}
+function dirEnd(){
+  G.done=true;
+  if(prac)return card('<h2>Practice done</h2><p>'+(D===0?'The test adds a time limit, and 5 correct in a row speeds it up.':'In the test, each arrow vanishes and cloud hides the airplane, so hold your heading in your head. 5 correct in a row speeds it up.')+(D===2?' Hard also adds 45° turns and eight directions.':'')+' If you get one wrong, you are told the right heading and carry on from there.</p>'+buttons());
+  const c=G.log.filter(l=>l.ok),s=Math.round(c.length/G.n*100),avg=c.length?(c.reduce((a,l)=>a+l.t,0)/c.length).toFixed(1)+' s':'–',b=record(s);
+  card(`<h2>${b?'New best: ':'Score: '}${s} / 100</h2><div class="big"><div><b>${c.length} / ${G.n}</b>correct</div><div><b>${avg}</b>average correct answer</div></div>${buttons()}<p>Your route. Each step shows the arrow and the right heading; mistakes are in red.</p><ol class="steps">${G.log.map(l=>`<li class="${l.ok?'':'x'}">${arrow(l.turn,l.ok?'#06263f':'#fff')}<b>${SH[l.h]}</b>${l.ok?'':l.a==null?'<br>no answer':'<br>you said '+SH[l.a]}</li>`).join('')}</ol>`);
+}
+
+/* ---------- game 2: multitasking ---------- */
+const cv=$('cv'),cx=cv.getContext('2d'),H=400,GY=352,BS=48;
+let W=700;
+$('keys').innerHTML=[1,2,3,4,5,6,7,8,9,'⌫',0,'Enter'].map(k=>`<button data-k="${k}"${k==='Enter'?' class="go"':k==='⌫'?' aria-label="Delete"':''}>${k}</button>`).join('');
+const MC=[{fall:125,gap:1.15,limit:16},{fall:170,gap:.85,limit:12},{fall:215,gap:.62,limit:10}];
+function size(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;if(!r.width||!r.height)return;
+  const w=Math.round(r.width*d),h=Math.round(r.height*d);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+  W=clamp(H*r.width/r.height,300,1500);if(G&&kind==='multi')G.x=clamp(G.x,BS/2,W-BS/2)}
+const ro=new ResizeObserver(()=>{size();if(G&&kind==='multi')draw()});ro.observe($('field'));
+function multiStart(){
+  G={x:0,t:0,dur:prac?30:120,rocks:[],spawn:1.2,hits:0,dodged:0,safe:0,right:0,asked:0,typed:'',vx:0,note:0,...MC[prac?0:D]};
+  size();G.x=W/2;$('mmsg').textContent='Move with ◀ ▶, answer with Enter';G.note=4;problem();
+}
+function problem(){
+  const p=G.t/G.dur,l=(prac?0:D)+(p>.5?1:0);let a,b,c,q,v;
+  if(l===0){a=ri(3,15);b=ri(2,12);if(R()<.5){q=`${a} + ${b}`;v=a+b}else{[a,b]=[Math.max(a,b),Math.min(a,b)];q=`${a} − ${b}`;v=a-b}}
+  else if(l===1){const k=ri(0,2);if(k===0){a=ri(14,69);b=ri(12,29);q=`${a} + ${b}`;v=a+b}else if(k===1){a=ri(40,95);b=ri(12,38);q=`${a} − ${b}`;v=a-b}else{a=ri(3,9);b=ri(3,9);q=`${a} × ${b}`;v=a*b}}
+  else if(l===2){const k=ri(0,2);if(k===0){a=ri(3,9);b=ri(3,9);c=ri(3,19);q=`${a} × ${b} + ${c}`;v=a*b+c}else if(k===1){b=ri(3,9);v=ri(4,12);q=`${b*v} ÷ ${b}`}else{a=ri(11,16);b=ri(3,6);q=`${a} × ${b}`;v=a*b}}
+  else{a=ri(12,19);b=ri(3,8);c=ri(6,29);if(R()<.5){q=`${a} × ${b} − ${c}`;v=a*b-c}else{q=`${a} × ${b} + ${c}`;v=a*b+c}}
+  G.v=v;G.qt=0;G.typed='';$('q').textContent=G.q=q;$('ans').textContent='';
+}
+function note(s){$('mmsg').textContent=s;G.note=1.8}
+function grade(late){
+  if(!late&&!G.typed)return;
+  const ok=!late&&+G.typed===G.v;G.asked++;if(ok)G.right++;
+  note(ok?'Correct':`${late?'Time ran out':'Wrong'}: ${G.q} = ${G.v}`);problem();
+}
+function key(k){
+  if(kind!=='multi'||!G||paused||G.done)return;
+  if(k==='Enter')grade();else{G.typed=k==='⌫'?G.typed.slice(0,-1):(G.typed+k).slice(0,4);$('ans').textContent=G.typed}
+}
+/* pointerdown so a second thumb works while the first holds a move button */
+$('keys').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(b){e.preventDefault();key(b.dataset.k)}});
+$('keys').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&e.detail===0)key(b.dataset.k)});
+document.querySelectorAll('.mv').forEach(b=>{
+  const off=()=>{held.delete('b'+b.dataset.mv);b.classList.remove('on')};
+  b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch{}held.add('b'+b.dataset.mv);b.classList.add('on')});
+  ['pointerup','pointercancel','lostpointercapture'].forEach(x=>b.addEventListener(x,off));b.addEventListener('contextmenu',e=>e.preventDefault());
+});
+function multiTick(dt){
+  G.t+=dt;G.qt+=dt;const p=Math.min(G.t/G.dur,1),ramp=1+p*.6;
+  const dir=(held.has('r')||held.has('b1')?1:0)-(held.has('l')||held.has('b-1')?1:0);
+  G.x=clamp(G.x+dir*400*dt,BS/2,W-BS/2);
+  if((G.spawn-=dt)<=0){
+    /* half the rocks are aimed at the box, so standing still never works */
+    const r=ri(15,26);G.rocks.push({x:clamp(R()<.5?G.x+(R()-.5)*50:R()*W,r,W-r),y:-r,r,v:G.fall*ramp*(.85+R()*.3),a:R()*6,s:(R()-.5)*4,p:Array.from({length:9},()=>.78+R()*.26)});
+    G.spawn=G.gap/ramp*clamp(700/W,.6,1.5)*(.8+R()*.4);
+  }
+  G.safe-=dt;
+  G.rocks=G.rocks.filter(o=>{
+    o.y+=o.v*dt;o.a+=o.s*dt;
+    const nx=clamp(o.x,G.x-BS/2,G.x+BS/2),ny=clamp(o.y,GY-BS,GY);
+    if((o.x-nx)**2+(o.y-ny)**2<(o.r*.88)**2){if(G.safe<=0){G.hits++;G.safe=.8}return false}
+    if(o.y>GY-o.r*.5){G.dodged++;return false}return true});
+  if(G.qt>=G.limit)grade(true);
+  if((G.note-=dt)<=0&&$('mmsg').textContent)$('mmsg').textContent='';
+  const s=Math.max(0,Math.ceil(G.dur-G.t));
+  $('h1').innerHTML=`Time <b>${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}</b>`;
+  $('h2').innerHTML=`Hits <b>${G.hits}</b> &nbsp; Math <b>${G.right}/${G.asked}</b>`;
+  $('bar').style.width=clamp(100-G.qt/G.limit*100,0,100)+'%';
+  draw();if(G.t>=G.dur)multiEnd();
+}
+function draw(){
+  const sx=cv.width/W,sy=cv.height/H;cx.setTransform(sx,0,0,sy,0,0);
+  const g=cx.createLinearGradient(0,0,0,GY);g.addColorStop(0,'#3aa3e3');g.addColorStop(1,'#c4e8fa');cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  cx.fillStyle='#8dbfd9';cx.beginPath();cx.moveTo(0,GY);cx.lineTo(0,300);cx.quadraticCurveTo(W*.2,250,W*.42,310);cx.quadraticCurveTo(W*.7,240,W,300);cx.lineTo(W,GY);cx.fill();
+  cx.fillStyle='#2b4557';cx.fillRect(0,GY,W,H-GY);cx.fillStyle='#fff';cx.fillRect(0,GY,W,3);for(let x=14;x<W;x+=90)cx.fillRect(x,GY+24,48,6);
+  for(const o of G.rocks){
+    cx.fillStyle=`rgba(0,0,0,${clamp(.1+o.y/H*.4,.1,.5)})`;cx.beginPath();cx.ellipse(o.x,GY+8,o.r,5,0,0,7);cx.fill();
+    cx.save();cx.translate(o.x,o.y);
+    const path=()=>{cx.beginPath();o.p.forEach((k,i)=>{const a=o.a+i/9*Math.PI*2;cx.lineTo(Math.cos(a)*o.r*k,Math.sin(a)*o.r*k)});cx.closePath()};
+    path();cx.fillStyle='#4a3b36';cx.fill();cx.clip();cx.fillStyle='#7d665c';cx.beginPath();cx.arc(-o.r*.35,-o.r*.4,o.r*.95,0,7);cx.fill();cx.fillStyle='#a58d80';cx.beginPath();cx.arc(-o.r*.45,-o.r*.55,o.r*.4,0,7);cx.fill();cx.restore();
+  }
+  const x=G.x-BS/2,y=GY-BS,hit=G.safe>0;
+  cx.fillStyle='rgba(0,0,0,.4)';cx.beginPath();cx.ellipse(G.x+4,GY+6,BS*.6,6,0,0,7);cx.fill();
+  cx.fillStyle=hit?'#c22a12':'#ff6a2b';cx.fillRect(x,y,BS,BS);cx.fillStyle=hit?'#8e1c0a':'#d44c12';cx.fillRect(x+BS-9,y,9,BS);cx.fillRect(x,y+BS-7,BS,7);
+  cx.fillStyle='#ffb088';cx.fillRect(x,y,BS-9,4);cx.fillStyle='#fff';cx.fillRect(x+16,y,8,BS-7);cx.fillRect(x+6,y+24,6,8);
+}
+function multiEnd(){
+  G.done=true;held.clear();
+  const d=Math.max(0,100-G.hits*7),m=G.asked?Math.round(G.right/G.asked*100):0,s=Math.round(Math.min(d,m)*.6+Math.max(d,m)*.4);
+  if(prac)return card(`<h2>Practice done</h2><p>You took ${G.hits} hit${G.hits===1?'':'s'} and got ${G.right} of ${G.asked} problems right. The test lasts 2 minutes and gets faster as it goes.</p>${buttons()}`);
+  const b=record(s);
+  card(`<h2>${b?'New best: ':'Score: '}${s} / 100</h2><div class="big"><div><b>${d}</b>dodging score</div><div><b>${m}</b>math score</div></div><p>You dodged ${G.dodged} rocks, took ${G.hits} hit${G.hits===1?'':'s'}, and got ${G.right} of ${G.asked} problems right. ${d===m?'Both tasks were even.':d<m?'Dodging was your weaker task, so it counted for 60%.':'Math was your weaker task, so it counted for 60%.'}</p>${buttons()}`);
+}
+
+/* ---------- keyboard and loop ---------- */
+const HK={ArrowUp:0,ArrowRight:2,ArrowDown:4,ArrowLeft:6,w:0,e:1,d:2,c:3,s:4,x:4,z:5,a:6,q:7,8:0,9:1,6:2,3:3,2:4,1:5,4:6,7:7};
+const MK={ArrowLeft:'l',a:'l',ArrowRight:'r',d:'r'};
+addEventListener('keydown',e=>{
+  if(!G||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.length===1?e.key.toLowerCase():e.key;
+  if(k==='p'||k==='Escape'){if(!e.repeat)paused?resume():pause();return}
+  if(paused||G.done)return;
+  if(kind==='dir'){if(k in HK){e.preventDefault();if(!e.repeat)answer(HK[k])}}
+  else if(MK[k]){e.preventDefault();held.add(MK[k])}
+  else if(/^\d$/.test(k)||k==='Enter'||k==='Backspace'){if(k==='Enter'&&e.target===$('pause'))return;e.preventDefault();if(!e.repeat||k==='Backspace')key(k==='Backspace'?'⌫':k)}
+});
+addEventListener('keyup',e=>{const k=MK[e.key.length===1?e.key.toLowerCase():e.key];if(k)held.delete(k)});
+function loop(now){const dt=Math.min((now-last)/1000,.05);last=now;if(G&&!paused&&!G.done)kind==='dir'?dirTick(dt):multiTick(dt);requestAnimationFrame(loop)}
+menu();requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
