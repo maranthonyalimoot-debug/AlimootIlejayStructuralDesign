@@ -57,9 +57,11 @@ function calcQuote(q) {
   const total = fee + n0(q.printing);
 
   const ms = q.payments || [];
+  // The last milestone that is actually charged absorbs the rounding.
+  const lastPaid = ms.reduce((last, m, i) => (n0(m.pct) > 0 ? i : last), ms.length - 1);
   let paid = 0;
   const payments = ms.map((m, i) => {
-    const amount = i === ms.length - 1 ? fee - paid : Math.round(fee * n0(m.pct) / 100);
+    const amount = i === lastPaid ? fee - paid : Math.round(fee * n0(m.pct) / 100);
     paid += amount;
     return { ...m, amount };
   });
@@ -180,6 +182,7 @@ const optionsHtml = (list, sel) => list.map(o => {
 // ---- Rendering ----
 function renderQuotes(force) {
   const view = document.getElementById('quotesView');
+  clearQuotePrint();
   // A live refresh must never wipe a quote someone is typing.
   if (quoteDraft && !force && view.querySelector('.quote-editor')) return;
   if (quotesError) {
@@ -299,6 +302,7 @@ function onQuoteInput(e) {
     : e.target.type === 'number' ? (e.target.value === '' ? '' : Number(e.target.value))
     : e.target.value;
   quoteDirty = true;
+  clearQuotePrint();
   renderQuoteSummary();
 }
 
@@ -450,6 +454,11 @@ function quotePrintHtml(q) {
       <div><p>Prepared by:</p><i></i><b>${e(signer)}, RCE</b><span>Statika Engineering Services</span></div>
       <div><p>Accepted by:</p><i></i><b>${e(q.attention || q.clientName)}</b><span>Signature over printed name, and date</span></div>
     </div>`;
+}
+
+// A leftover copy must never print in place of a newer or different quote.
+function clearQuotePrint() {
+  document.getElementById('quotePrint').innerHTML = '';
 }
 
 function printQuote(q) {

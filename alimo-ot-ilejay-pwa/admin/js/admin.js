@@ -10,6 +10,7 @@ let notesCache = [];
 let selectedNoteId = null;
 let commentsCache = []; // comments for the currently-selected note only
 let realtimeChannel = null;
+let quotesChannel = null;
 
 const tabsEl = document.getElementById('tabs');
 const tabButtons = document.querySelectorAll('.tab-btn');
@@ -735,16 +736,23 @@ function onSignedOut() {
   showLogin();
   loginForm.reset();
   if (realtimeChannel) { sb.removeChannel(realtimeChannel); realtimeChannel = null; }
+  if (quotesChannel) { sb.removeChannel(quotesChannel); quotesChannel = null; }
 }
 
 function subscribeRealtime() {
   if (realtimeChannel) return;
+  // Own channel, and only once the table exists: a subscription to a missing
+  // table can fail the whole channel, which would stop live updates everywhere.
+  if (!quotesError) {
+    quotesChannel = sb.channel('admin-quotes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'quotes' }, async () => { await loadQuotes(); if (activeTab === 'quotes') renderQuotes(); })
+      .subscribe();
+  }
   realtimeChannel = sb.channel('admin-board')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'leads' }, async () => { await refreshData(); renderBoard(); })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, async () => { await refreshData(); renderBoard(); })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'inquiries' }, async () => { await refreshData(); renderBoard(); })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'projects' }, async () => { await refreshData(); renderBoard(); })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'quotes' }, async () => { await loadQuotes(); if (activeTab === 'quotes') renderQuotes(); })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'meeting_notes' }, async () => { await refreshData(); renderBoard(); })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'meeting_note_comments' }, async (payload) => {
       const noteId = payload.new?.note_id || payload.old?.note_id;

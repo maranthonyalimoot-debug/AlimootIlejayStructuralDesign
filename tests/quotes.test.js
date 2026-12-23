@@ -27,6 +27,13 @@ test('payments always add up to the fee', () => {
   const c = calcQuote(quote({ floorArea: 100.37 }));
   assert.equal(c.payments.reduce((s, p) => s + p.amount, 0), c.fee);
 });
+test('a 0% final milestone never picks up a rounding peso', () => {
+  for (const fee of [10001, 10003, 9999]) {
+    const c = calcQuote(quote({ floorArea: 1, rate: fee, payments: [{ pct: 33.5 }, { pct: 33.5 }, { pct: 33 }, { pct: 0 }] }));
+    assert.equal(c.payments[3].amount, 0);
+    assert.equal(c.payments.reduce((s, p) => s + p.amount, 0), c.fee);
+  }
+});
 test('no scope means no fee', () => {
   assert.equal(calcQuote(quote({ scope: [{ id: 'analysis', on: false, share: 80 }], scaleMinimum: false })).fee, 0);
 });
