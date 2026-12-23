@@ -240,7 +240,7 @@ document.getElementById('year').textContent = new Date().getFullYear();
       resetWizard();
       showStatus(THANKS);
     } catch (err) {
-      showStatus('Your inquiry was not sent. Check your connection and try again, or email hello@alimootilejay.com.', true);
+      showStatus('Your inquiry was not sent. Check your connection and try again, or email maranthonyalimoot@gmail.com.', true);
     } finally {
       submitBtn.disabled = false;
     }
