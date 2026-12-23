@@ -34,6 +34,7 @@ public static class Program
     public static int Main(string[] arguments)
     {
         Console.OutputEncoding = System.Text.Encoding.UTF8;    // so ✓ ✗ ■ show in the Windows console
+        NumberFormat.UseInvariant();                            // 0.025, never "0,025" (see NumberFormat.cs)
 
         CommandLineOptions options = ReadCommandLine(arguments);
         if (options.ShowHelp)
