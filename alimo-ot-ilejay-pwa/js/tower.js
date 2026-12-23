@@ -18,7 +18,7 @@ const VIEWS = {
   hero:    { show: ALL, cam: [36, 11, 178, 33], phone: 2.1 },
   slabs:   { show: { ...ALL, crown: 0 }, hi: ['slabs'], cam: [52, 24, 165, 31] },
   beams:   { show: { ...ALL, crown: 0, slabs: 0 }, hi: ['beams'], cam: [30, 20, 160, 31] },
-  columns: { show: { ...ALL, crown: 0, slabs: 0, beams: 0 }, hi: ['columns'], cam: [22, 12, 165, 31] },
+  columns: { show: { ...ALL, crown: 0, slabs: 0, beams: 0 }, hi: ['columns', 'walls'], cam: [22, 12, 165, 31] },
   walls:   { show: { ...ALL, crown: 0, slabs: 0, beams: 0, columns: 0 }, hi: ['walls'], cam: [34, 10, 165, 31], lean: 7 },
   ground:  { show: ALL, hi: ['mat', 'piles'], cam: [40, 5, 200, 20], ground: 0 },
 };
@@ -219,7 +219,7 @@ function start() {
     const narrow = stage.clientWidth < 800;
     view.cam.forEach((to, i) => { cam[i] = ease(cam[i], to, 2.4); });
     const az = THREE.MathUtils.degToRad(cam[0]), el = THREE.MathUtils.degToRad(cam[1]);
-    const r = cam[2] * (narrow ? view.phone || 1.75 : 1.27);
+    const r = cam[2] * (narrow ? view.phone || 2 : 1.27);
     camera.position.set(Math.sin(az) * Math.cos(el) * r, cam[3] + Math.sin(el) * r, Math.cos(az) * Math.cos(el) * r);
     camera.lookAt(0, cam[3], 0);
     sway.value.set(Math.cos(az) * x, -Math.sin(az) * x); // always along the screen's horizontal
