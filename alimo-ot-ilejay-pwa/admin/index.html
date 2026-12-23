@@ -57,11 +57,35 @@
     <form id="loginForm">
       <label>Email<input type="email" name="email" required autocomplete="username"></label>
       <label>Password<input type="password" name="password" required autocomplete="current-password"></label>
-      <p id="loginError" class="login-error" hidden></p>
+      <p id="loginError" class="login-error" role="alert" hidden></p>
+      <p id="loginNote" class="login-note" role="status" hidden></p>
+      <div class="modal-actions">
+        <button type="button" id="forgotBtn" class="link-btn">Forgot password?</button>
+        <div class="modal-actions-right">
+          <button type="submit" class="btn btn-primary btn-sm">Sign in</button>
+        </div>
+      </div>
+    </form>
+    <form id="forgotForm" hidden>
+      <p class="login-help">Enter your admin email and we'll send you a link to set a new password.</p>
+      <label>Email<input type="email" name="email" required autocomplete="username"></label>
+      <p id="forgotError" class="login-error" role="alert" hidden></p>
+      <p id="forgotNote" class="login-note" role="status" hidden></p>
+      <div class="modal-actions">
+        <button type="button" id="forgotBackBtn" class="link-btn">Back to sign-in</button>
+        <div class="modal-actions-right">
+          <button type="submit" class="btn btn-primary btn-sm">Send link</button>
+        </div>
+      </div>
+    </form>
+    <form id="newPasswordForm" hidden>
+      <label>New password<input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
+      <label>Repeat new password<input type="password" name="repeat" required minlength="8" autocomplete="new-password"></label>
+      <p id="newPasswordError" class="login-error" role="alert" hidden></p>
       <div class="modal-actions">
         <span></span>
         <div class="modal-actions-right">
-          <button type="submit" class="btn btn-primary btn-sm">Sign in</button>
+          <button type="submit" class="btn btn-primary btn-sm">Save password</button>
         </div>
       </div>
     </form>

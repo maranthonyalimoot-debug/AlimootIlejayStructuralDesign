@@ -717,6 +717,7 @@ async function onSignedIn(session) {
 
 function onSignedOut() {
   showLogin();
+  showLoginForm('login');
   loginForm.reset();
   if (realtimeChannel) { sb.removeChannel(realtimeChannel); realtimeChannel = null; }
 }
@@ -749,7 +750,94 @@ loginForm.addEventListener('submit', async (e) => {
 
 logoutBtn.addEventListener('click', () => sb.auth.signOut());
 
+// ---- Forgot password ----
+const authForms = {
+  login: { form: loginForm, title: 'Admin sign-in' },
+  forgot: { form: document.getElementById('forgotForm'), title: 'Reset your password' },
+  newPassword: { form: document.getElementById('newPasswordForm'), title: 'Set a new password' },
+};
+// True from opening a reset link until the new password is saved.
+let recovering = AUTH_HASH.get('type') === 'recovery';
+
+function showLoginForm(name) {
+  for (const key in authForms) authForms[key].form.hidden = key !== name;
+  document.getElementById('loginTitle').textContent = authForms[name].title;
+}
+
+function setMessage(id, text) {
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.hidden = !text;
+}
+
+document.getElementById('forgotBtn').addEventListener('click', () => {
+  const { form } = authForms.forgot;
+  form.elements.email.value = loginForm.elements.email.value;
+  setMessage('forgotError', '');
+  setMessage('forgotNote', '');
+  showLoginForm('forgot');
+  form.elements.email.focus();
+});
+
+document.getElementById('forgotBackBtn').addEventListener('click', () => showLoginForm('login'));
+
+authForms.forgot.form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const button = form.querySelector('[type=submit]');
+  setMessage('forgotError', '');
+  setMessage('forgotNote', '');
+  button.disabled = true;
+  const { error } = await sb.auth.resetPasswordForEmail(form.elements.email.value.trim(), {
+    redirectTo: `${location.origin}/admin/`,
+  });
+  button.disabled = false;
+  if (error) {
+    setMessage('forgotError', error.status === 429
+      ? 'Too many reset emails were requested. Wait an hour, then try again.'
+      : 'The email was not sent. Check your connection and try again.');
+    return;
+  }
+  // Worded so it doesn't reveal which addresses have an account.
+  setMessage('forgotNote', 'If that address has an admin account, a reset link is on its way. Check your spam folder too.');
+});
+
+authForms.newPassword.form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const button = form.querySelector('[type=submit]');
+  const password = form.elements.password.value;
+  setMessage('newPasswordError', '');
+  if (password !== form.elements.repeat.value) {
+    setMessage('newPasswordError', 'The two passwords do not match.');
+    return;
+  }
+  button.disabled = true;
+  const { error } = await sb.auth.updateUser({ password });
+  button.disabled = false;
+  if (error) {
+    setMessage('newPasswordError', `Password not saved: ${error.message}`);
+    return;
+  }
+  form.reset();
+  recovering = false;
+  const { data } = await sb.auth.getSession();
+  onSignedIn(data.session);
+});
+
 sb.auth.onAuthStateChange((event, session) => {
+  if (event === 'PASSWORD_RECOVERY') recovering = true;
+  if (session && recovering) {
+    showLogin();
+    showLoginForm('newPassword');
+    return;
+  }
   if (session) onSignedIn(session);
   else onSignedOut();
 });
+
+// A reset link that has expired or was already used comes back with an error.
+if (AUTH_HASH.has('error_code')) {
+  setMessage('loginError', 'That reset link has expired or was already used. Choose "Forgot password?" to get a new one.');
+  history.replaceState(null, '', location.pathname);
+}

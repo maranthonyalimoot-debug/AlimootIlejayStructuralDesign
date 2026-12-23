@@ -5,4 +5,10 @@
 const SUPABASE_URL = 'https://kmuumscddwxivgaqkpku.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_NM1PHH4ARvHLfGp00ISDqA_dC_zZX3n';
 
+// If Supabase sends a password-reset link to the site root, hand it on to /admin,
+// which has the form for it.
+if (/[#&](type=recovery|error_code=)/.test(location.hash)) {
+  location.replace('/admin/' + location.hash);
+}
+
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);

@@ -5,4 +5,8 @@
 const SUPABASE_URL = 'https://kmuumscddwxivgaqkpku.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_NM1PHH4ARvHLfGp00ISDqA_dC_zZX3n';
 
+// Password-reset emails come back here with their result in the URL hash. Read it
+// before createClient(), which consumes and clears the hash.
+const AUTH_HASH = new URLSearchParams(location.hash.slice(1));
+
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
