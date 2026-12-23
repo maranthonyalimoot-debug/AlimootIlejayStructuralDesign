@@ -225,7 +225,8 @@ def test_preflight_uses_what_you_chose():
     shared = session["shared"]
     assert shared["scaled_combos"]["design_x"] == "MY_DESIGN_COMBO"
     assert shared["scaled_combos"]["drift_x"] == ""
-    assert ["Scaled RS combo (design_x)", "MY_DESIGN_COMBO", "selected by you"] in result.tables[0]["rows"]
+    found_table = [table for table in result.tables if table["title"].startswith("What the wizard found")][0]
+    assert ["Scaled RS combo (design_x)", "MY_DESIGN_COMBO", "selected by you"] in found_table["rows"]
 
 
 def test_preflight_warns_when_your_choice_is_gone():
@@ -541,3 +542,27 @@ def test_runner_blocks_a_step_whose_needs_are_missing():
     result = wizard_runner.run_step(session, 4)                       # step 4 before steps 0-3
     assert result.status == "BLOCK"
     assert "Run step 0 first" in message_texts(result, "BLOCK")[0]
+
+
+def test_drift_pattern_with_its_own_story_range():
+    # Design patterns: GF to R. Drift patterns stop lower: GF to 3F (like Ground to Lower Roof).
+    tables = make_tables()
+    drift_rows = auto_seismic_table("EX_DRIFT", "EY_DRIFT")
+    for row in drift_rows:
+        row["Top Story"] = "3F"
+    tables[AUTO_SEISMIC] = tables[AUTO_SEISMIC] + drift_rows
+    shared, results = run_steps(FakeModel(tables), 2)
+
+    assert shared["seismic_stories"] == ["R", "3F", "2F"]                     # design range
+    drift_range = shared["pattern_story_range"]["EX_DRIFT"]
+    assert drift_range["stories"] == ["3F", "2F"]
+    assert drift_range["hn_m"] == 6.0
+    assert any("EX_DRIFT" in text for text in message_texts(results[0], "NOTE"))
+    W_by_pattern = shared["seismic_weight_by_pattern"]
+    assert round(W_by_pattern["EX"], 3) == round((100 + 120 + 120) * settings.GRAVITY_G, 3)
+    assert round(W_by_pattern["EX_DRIFT"], 3) == round((120 + 120) * settings.GRAVITY_G, 3)
+    # Step 4 uses the drift pattern's own W and hn
+    assert step_04_base_shear._weight_and_height(shared, "EX_DRIFT") == (W_by_pattern["EX_DRIFT"], 6.0)
+    # Step 7 checks drift over the drift pattern's stories only
+    import step_07_drift
+    assert step_07_drift._stories_of(shared, "EX_DRIFT") == ["3F", "2F"]

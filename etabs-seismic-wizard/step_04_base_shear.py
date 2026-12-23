@@ -23,7 +23,9 @@ ETABS tables read
     "Base Reactions"; the "(1/3)" rows of the auto-seismic table (kept in shared by step 0)
 
 `shared` keys read     patterns, auto_seismic, eccentricity_steps (optional), hn_m,
-                       seismic_weight_W_kN, period_T_x, period_T_y, seismic_params
+                       seismic_weight_W_kN, period_T_x, period_T_y, seismic_params,
+                       pattern_story_range and seismic_weight_by_pattern (optional: each
+                       pattern's own hn and W, e.g. a drift pattern that stops at a lower roof)
 `shared` keys written  see WRITES below (described in step_list.py)
 """
 
@@ -55,6 +57,7 @@ COLUMNS = [
 SUMMARY_TABLE_ROWS = [
     {"title": "ETABS pattern", "key": "pattern", "digits": 0},
     {"title": "W (kN)", "key": "W", "digits": 1},
+    {"title": "hn (m)", "key": "hn", "digits": 3},
     {"title": "T modal, Method B (s)", "key": "T_modal", "digits": 4},
     {"title": "Ta = Ct hn^0.75, Method A (s)", "key": "Ta", "digits": 4},
     {"title": "T cap 1.3Ta / 1.4Ta (s)", "key": "T_cap", "digits": 4},
@@ -127,10 +130,11 @@ def _inputs_are_valid(shared, result):
 def _compute_column(shared, column_info):
     """Hand calculation for one column. Returns a dict with every value shown in the table."""
     params = shared["seismic_params"]
-    W = shared["seismic_weight_W_kN"]                                 # kN
+    pattern = shared["patterns"][column_info["key"]]
+    W, hn_m = _weight_and_height(shared, pattern)                     # kN, m (this pattern's range)
     direction = column_info["direction"]
     period_T_modal = shared["period_T_" + direction]                  # s, Method B (modal)
-    Ta = nscp2015.period_method_a(params["Ct_SI"], shared["hn_m"])    # Ta = Ct hn^(3/4), Eq. 208-12 (verify)
+    Ta = nscp2015.period_method_a(params["Ct_SI"], hn_m)              # Ta = Ct hn^(3/4), Eq. 208-12 (verify)
     T_cap = nscp2015.period_cap(Ta, params["zone"])                   # 1.3 Ta (Zone 4) or 1.4 Ta
 
     if column_info["is_drift"]:
@@ -143,7 +147,7 @@ def _compute_column(shared, column_info):
                                             params["I"], params["R"], W, period_T_used, params["zone"])
     column = dict(column_info)
     column.update({
-        "pattern": shared["patterns"][column_info["key"]],
+        "pattern": pattern, "hn": hn_m,
         "W": W, "T_modal": period_T_modal, "Ta": Ta, "T_cap": T_cap, "T_used": period_T_used,
         "shears": shears, "V_hand": shears["V"],
         # Ft = 0.07 T V <= 0.25 V, Ft = 0 when T <= 0.7 s   NSCP Eq. 208-15 (verify) (UBC Eq. 30-14)
@@ -152,6 +156,18 @@ def _compute_column(shared, column_info):
     })
     log(f"{column['label']}: T = {period_T_used:.4f} s, V = {shears['V']:.1f} kN ({shears['governing']})")
     return column
+
+
+def _weight_and_height(shared, pattern):
+    """
+    (W in kN, hn in m) for one pattern, from ITS OWN story range (steps 0 and 1). A drift pattern
+    may stop lower than the design pattern. Falls back to the building's W and hn.
+    """
+    W = shared.get("seismic_weight_by_pattern", {}).get(pattern, shared["seismic_weight_W_kN"])
+    story_range = shared.get("pattern_story_range", {}).get(pattern)
+    if story_range is None:
+        return W, shared["hn_m"]
+    return W, story_range["hn_m"]
 
 
 # ----------------------------------------------------------------------------- ETABS values

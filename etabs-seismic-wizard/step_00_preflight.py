@@ -33,7 +33,7 @@ TITLE = "0 - Preflight"
 NEEDS = []
 WRITES = ["stories_top_down", "story_height_m", "story_elevation_m", "seismic_stories",
           "base_story", "hn_m", "patterns", "rs_cases", "scaled_combos", "auto_seismic",
-          "eccentricity_steps", "load_options"]
+          "eccentricity_steps", "load_options", "pattern_story_range"]
 
 STORY_TABLE = "Story Definitions"
 AUTO_SEISMIC_TABLE = "Load Pattern Definitions - Auto Seismic - UBC 97"
@@ -177,47 +177,94 @@ def _find_story_index(stories_top_down, story_name):
     return None
 
 
-def _read_story_range(shared, result):
-    """Seismic story range = Top Story down to (not including) Bottom Story of the design X pattern."""
+def _story_range_of(shared, pattern_name):
+    """
+    The story range of one auto-seismic pattern, as set in ETABS (Top Story / Bottom Story):
+    {"top_story", "base_story", "stories" (top first, base not included), "hn_m"}.
+    None if the Top / Bottom Story is not in "Story Definitions".
+    """
     stories = shared["stories_top_down"]
-    design_x = shared["patterns"]["design_x"]
-    parent_row = shared["auto_seismic"][design_x]["parent"]
-    top_story = to_text(parent_row.get("Top Story"))
-    bottom_story = to_text(parent_row.get("Bottom Story"))
-    top_index = _find_story_index(stories, top_story)
-    bottom_index = _find_story_index(stories, bottom_story)
+    parent_row = shared["auto_seismic"][pattern_name]["parent"]
+    top_index = _find_story_index(stories, to_text(parent_row.get("Top Story")))
+    bottom_index = _find_story_index(stories, to_text(parent_row.get("Bottom Story")))
     if top_index is None or bottom_index is None or top_index >= bottom_index:
-        result.add_message("BLOCK", f"Pattern '{design_x}': Top Story '{top_story}' / Bottom Story "
-                                    f"'{bottom_story}' were not found in '{STORY_TABLE}'. Check the "
-                                    "auto-seismic pattern in ETABS, then Re-check.")
-        return False
-
-    seismic_stories = []
+        return None
+    story_names = []
     for story in stories[top_index:bottom_index]:
-        seismic_stories.append(story["name"])
+        story_names.append(story["name"])
     # hn = height from the seismic base (Bottom Story) up to the Top Story, m
     hn_m = stories[top_index]["elevation_m"] - stories[bottom_index]["elevation_m"]
-    shared["seismic_stories"] = seismic_stories
-    shared["base_story"] = stories[bottom_index]["name"]
-    shared["hn_m"] = round(hn_m, 6)
-    result.add_line("Top Story (as set in ETABS)", stories[top_index]["name"])
-    result.add_line("Bottom Story / seismic base (as set in ETABS)", stories[bottom_index]["name"])
-    result.add_line("Height hn", round(hn_m, 3), "m")
-    result.add_line("Number of stories in the seismic range", len(seismic_stories))
-    _check_ey_range_is_the_same(shared, result, top_story, bottom_story)
+    return {"top_story": stories[top_index]["name"], "base_story": stories[bottom_index]["name"],
+            "stories": story_names, "hn_m": round(hn_m, 6)}
+
+
+def _read_story_range(shared, result):
+    """
+    The story range of every seismic pattern. The design X range is the building's seismic
+    range (seismic_stories, base_story, hn_m). Other patterns may have their own range, e.g. a
+    drift pattern from Ground to Lower Roof while the design pattern goes to Upper Roof:
+    each pattern is then checked with its own range (steps 1, 4 and 7).
+    """
+    design_x = shared["patterns"]["design_x"]
+    design_range = _story_range_of(shared, design_x)
+    if design_range is None:
+        parent_row = shared["auto_seismic"][design_x]["parent"]
+        result.add_message("BLOCK", f"Pattern '{design_x}': Top Story '{to_text(parent_row.get('Top Story'))}' / "
+                                    f"Bottom Story '{to_text(parent_row.get('Bottom Story'))}' were not found "
+                                    f"in '{STORY_TABLE}'. Check the auto-seismic pattern in ETABS, then Re-check.")
+        return False
+    shared["seismic_stories"] = design_range["stories"]
+    shared["base_story"] = design_range["base_story"]
+    shared["hn_m"] = design_range["hn_m"]
+    result.add_line("Top Story (as set in ETABS)", design_range["top_story"])
+    result.add_line("Bottom Story / seismic base (as set in ETABS)", design_range["base_story"])
+    result.add_line("Height hn", round(design_range["hn_m"], 3), "m")
+    result.add_line("Number of stories in the seismic range", len(design_range["stories"]))
+
+    shared["pattern_story_range"] = {}
+    table_rows = []
+    for key, pattern_name in shared["patterns"].items():
+        if pattern_name == "":
+            continue
+        story_range = _story_range_of(shared, pattern_name)
+        if story_range is None:
+            result.add_message("WARN", f"Pattern '{pattern_name}': its Top / Bottom Story was not found in "
+                                       f"'{STORY_TABLE}', so the range of '{design_x}' is used for it.")
+            story_range = design_range
+        shared["pattern_story_range"][pattern_name] = story_range
+        table_rows.append([PATTERNS_WANTED[key]["label"], pattern_name, story_range["top_story"],
+                           story_range["base_story"], len(story_range["stories"]),
+                           round(story_range["hn_m"], 3)])
+    result.add_table("Story range of each seismic pattern (as set in ETABS)",
+                     ["Item", "Pattern", "Top Story", "Bottom Story", "Stories", "hn (m)"], table_rows)
+    _compare_story_ranges(shared, result)
     return True
 
 
-def _check_ey_range_is_the_same(shared, result, top_story, bottom_story):
-    """WARN if the design Y pattern has another Top/Bottom Story than the design X pattern."""
-    design_y = shared["patterns"]["design_y"]
-    parent_row = shared["auto_seismic"][design_y]["parent"]
-    same_top = same_name(parent_row.get("Top Story"), top_story)
-    same_bottom = same_name(parent_row.get("Bottom Story"), bottom_story)
-    if not (same_top and same_bottom):
-        result.add_message("WARN", f"Pattern '{design_y}' has a different Top/Bottom Story from "
-                                   f"'{shared['patterns']['design_x']}'. The wizard uses the X pattern's "
-                                   "range. Make both the same in ETABS if that was not intended.")
+def _same_range(range_a, range_b):
+    return (same_name(range_a["top_story"], range_b["top_story"])
+            and same_name(range_a["base_story"], range_b["base_story"]))
+
+
+def _compare_story_ranges(shared, result):
+    """
+    Design X and design Y with different ranges = WARN (usually a slip).
+    A drift pattern with its own range = NOTE only (allowed; it is checked with its own range).
+    """
+    patterns = shared["patterns"]
+    ranges = shared["pattern_story_range"]
+    design_x_range = ranges[patterns["design_x"]]
+    if not _same_range(ranges[patterns["design_y"]], design_x_range):
+        result.add_message("WARN", f"Pattern '{patterns['design_y']}' has a different Top/Bottom Story from "
+                                   f"'{patterns['design_x']}'. Each is checked with its own range. Make both "
+                                   "the same in ETABS if that was not intended.")
+    for key in ("drift_x", "drift_y"):
+        drift_pattern = patterns.get(key, "")
+        if drift_pattern and not _same_range(ranges[drift_pattern], design_x_range):
+            drift_range = ranges[drift_pattern]
+            result.add_message("NOTE", f"Drift pattern '{drift_pattern}' covers {drift_range['base_story']} to "
+                                       f"{drift_range['top_story']} (hn = {drift_range['hn_m']:.2f} m). Its W, "
+                                       "hn and drift check use this range.")
 
 
 # ----------------------------------------------------------------------------- auto-seismic patterns

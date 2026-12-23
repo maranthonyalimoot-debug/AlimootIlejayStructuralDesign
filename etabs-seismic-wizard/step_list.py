@@ -50,6 +50,8 @@ are stored as ETABS writes them; compare them with etabs_tables.same_name (not c
                            variants = the "EX(1/3)", "EX(2/3)", "EX(3/3)" rows (they hold the
                            real Na, Nv, Period Used, Weight Used, Base Shear)
     "eccentricity_steps"   dict pattern name -> {1: "no e", 2: "+e", 3: "-e"} (Step Number -> label)
+    "pattern_story_range"  dict pattern name -> {"top_story", "base_story", "stories" (top first), "hn_m"}:
+                           each seismic pattern's own story range (a drift pattern may stop lower)
     "load_options"         dict {"patterns", "rs_cases", "combos"} -> lists of ETABS names, used to fill
                            the drop-downs of the "Choose loads..." window (window.py)
                            read it with etabs_tables.eccentricity_label(shared, pattern, step_number)
@@ -57,6 +59,7 @@ are stored as ETABS writes them; compare them with etabs_tables.same_name (not c
     step 1 mass source
     "story_mass_ton"       dict story -> mass (ton), from "Mass Summary by Story"
     "seismic_weight_W_kN"  W = sum of seismic_stories mass x g, kN
+    "seismic_weight_by_pattern"  dict pattern name -> W of that pattern's own story range, kN
 
     step 2 modal
     "period_T_x", "period_T_y"      fundamental periods from modal analysis (Method B), s

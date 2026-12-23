@@ -37,7 +37,8 @@ ETABS tables read
 `shared` keys
     reads  : seismic_stories, patterns, scaled_combos, rs_scaling, period_T_x/y, seismic_params["R"],
              static_V_design_x/y, static_V_drift_x/y;
-             optional: etabs_base_shear_kN, eccentricity_steps, dynamic_required
+             optional: etabs_base_shear_kN, eccentricity_steps, dynamic_required,
+             pattern_story_range (drift is checked over the drift pattern's own stories)
     writes : drift_max_dcr  (largest DCR of all drift results)
 """
 
@@ -68,6 +69,7 @@ def run(model, shared):
     largest_dcr = 0.0
     for direction in ("x", "y"):
         limit_ratio = _limit_line(result, shared, direction)
+        _note_drift_range(result, shared, direction)
         static_checks = _static_drifts(model, shared, result, drift_rows, direction)
         dcr = _report(result, f"Static drift {direction.upper()}", static_checks, limit_ratio)
         largest_dcr = max(largest_dcr, dcr)
@@ -79,6 +81,18 @@ def run(model, shared):
     _diaphragm_info(model, shared, result)
     _closing_notes(result, shared)
     return result
+
+
+def _note_drift_range(result, shared, direction):
+    """Report the stories checked for drift when the drift pattern's range is not the design range."""
+    drift_pattern = shared["patterns"].get(f"drift_{direction}", "")
+    if not drift_pattern:
+        return
+    drift_stories = _stories_of(shared, drift_pattern)
+    if len(drift_stories) == len(shared["seismic_stories"]):
+        return
+    result.add_message("NOTE", f"Drift {direction.upper()} is checked over the stories of '{drift_pattern}' "
+                               f"as set in ETABS: {drift_stories[-1]} to {drift_stories[0]}.")
 
 
 # ----------------------------------------------------------------------------- one check
@@ -148,10 +162,18 @@ def _static_drifts(model, shared, result, drift_rows, direction):
     return checks
 
 
+def _stories_of(shared, pattern):
+    """The stories of a pattern's own range (step 0); the building's seismic stories if unknown."""
+    story_range = shared.get("pattern_story_range", {}).get(pattern)
+    if story_range is None:
+        return shared["seismic_stories"]
+    return story_range["stories"]
+
+
 def _story_drifts(shared, drift_rows, pattern, direction, step_number):
-    """{story: ETABS drift ratio} of one pattern step, seismic stories only, top first."""
+    """{story: ETABS drift ratio} of one pattern step, stories of the pattern's range only, top first."""
     drifts = {}
-    for story in shared["seismic_stories"]:
+    for story in _stories_of(shared, pattern):
         drift = _largest_drift(drift_rows, pattern, story, direction, step_number)
         if drift is not None:
             drifts[story] = drift
@@ -245,8 +267,9 @@ def _rs_drifts(shared, result, drift_rows, direction):
         _report_no_rs_combo(result, shared, direction)
         return []
     scale_to_M, scale_to_100 = _rs_scale(shared, result, combo, key)
+    static_pattern = shared["patterns"].get(f"drift_{direction}") or shared["patterns"].get(f"design_{direction}", "")
     checks = []
-    for story in shared["seismic_stories"]:
+    for story in _stories_of(shared, static_pattern):            # same stories as the static drift check
         drift = _largest_drift(drift_rows, combo, story, direction, step_type="Max")
         if drift is not None:
             checks.append(_drift_check(combo, story, drift, scale_to_M,

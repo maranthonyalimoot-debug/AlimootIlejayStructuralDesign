@@ -19,8 +19,8 @@ What it does
 ETABS tables read
     "Mass Source Definition" (optional), "Mass Summary by Story"
 
-`shared` keys read     seismic_stories
-`shared` keys written  story_mass_ton, seismic_weight_W_kN
+`shared` keys read     seismic_stories, pattern_story_range (optional)
+`shared` keys written  story_mass_ton, seismic_weight_W_kN, seismic_weight_by_pattern
 """
 
 import settings
@@ -31,7 +31,7 @@ from step_result import StepResult
 
 TITLE = "1 - Mass Source"
 NEEDS = ["seismic_stories"]
-WRITES = ["story_mass_ton", "seismic_weight_W_kN"]
+WRITES = ["story_mass_ton", "seismic_weight_W_kN", "seismic_weight_by_pattern"]
 
 MASS_SOURCE_TABLE = "Mass Source Definition"
 MASS_SUMMARY_TABLE = "Mass Summary by Story"
@@ -43,7 +43,26 @@ def run(model, shared):
     result = StepResult(TITLE)
     _report_mass_source(model, result)
     _compute_seismic_weight(model, shared, result)
+    if "seismic_weight_W_kN" in shared:
+        _weight_of_each_pattern(shared, result)
     return result
+
+
+def _weight_of_each_pattern(shared, result):
+    """
+    W of each seismic pattern, from its own story range (step 0). A drift pattern that stops
+    lower than the design pattern (e.g. at Lower Roof) has a smaller W: ETABS uses that W for it.
+    """
+    shared["seismic_weight_by_pattern"] = {}
+    for pattern_name, story_range in shared.get("pattern_story_range", {}).items():
+        total_mass_ton = 0.0
+        for story_name in story_range["stories"]:
+            total_mass_ton = total_mass_ton + (value_for_name(shared["story_mass_ton"], story_name) or 0.0)
+        weight_kN = total_mass_ton * settings.GRAVITY_G             # W = Σm g over this pattern's stories
+        shared["seismic_weight_by_pattern"][pattern_name] = weight_kN
+        if abs(weight_kN - shared["seismic_weight_W_kN"]) > 0.5:    # kN: a different range
+            result.add_line(f"Seismic weight W of '{pattern_name}' ({story_range['base_story']} to "
+                            f"{story_range['top_story']})", round(weight_kN, 1), "kN")
 
 
 # ----------------------------------------------------------------------------- mass source report

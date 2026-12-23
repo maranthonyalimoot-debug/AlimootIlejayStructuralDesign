@@ -27,11 +27,12 @@ import step_list
 # Keys a step may read with shared.get(...) although they are not in its NEEDS
 # (written only sometimes, or by a later-added step). Must also appear in the step docstring.
 OPTIONAL_READS = {
+    "step_01_mass_source": ["pattern_story_range"],
     "step_03_seismic_parameters": ["rs_cases"],
-    "step_04_base_shear": ["eccentricity_steps"],
+    "step_04_base_shear": ["eccentricity_steps", "pattern_story_range", "seismic_weight_by_pattern"],
     "step_05_irregularity": ["eccentricity_steps", "rs_cases"],
     "step_06_rs_scaling": ["dynamic_required"],
-    "step_07_drift": ["etabs_base_shear_kN", "eccentricity_steps", "dynamic_required"],
+    "step_07_drift": ["etabs_base_shear_kN", "eccentricity_steps", "dynamic_required", "pattern_story_range"],
     "step_08_pdelta": ["story_mass_ton", "eccentricity_steps"],
     "step_11_load_combinations": ["redundancy_rho_x", "redundancy_rho_y", "dynamic_required"],
 }
