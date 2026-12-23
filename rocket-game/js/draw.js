@@ -126,13 +126,28 @@ const Draw = (() => {
     c.restore();
   }
 
+  // Optional photo of the pilot for the window. Without the file, the cartoon rides instead.
+  const photo = new Image();
+  photo.src = 'photo/face.jpg';
+  const hasPhoto = () => photo.complete && photo.naturalWidth > 0;
+
+  // The photo in a round gold frame, for the finale.
+  function medal(c, r) {
+    circle(c, 0, 0, r * 1.14, '#ffd23f', r * 0.07);
+    c.save(); c.beginPath(); c.arc(0, 0, r, 0, 7); c.clip();
+    c.drawImage(photo, -r, -r * 1.03, r * 2, r * 2.06);
+    c.restore();
+    c.beginPath(); c.arc(0, 0, r, 0, 7); c.lineWidth = r * 0.05; c.strokeStyle = INK; c.stroke();
+  }
+
   // mood null means nobody is inside.
   function cabin(c, mood, time) {
     body(c, CABIN_H, '#fbfcff', 7);
     c.save(); c.beginPath(); c.roundRect(-36, -84, 72, 74, 25); c.clip();
     c.fillStyle = '#31407a'; c.fillRect(-36, -84, 72, 74);
-    TANK_COLORS.forEach((fill, i) => circle(c, -14 + i * 14, -74, 3, fill));
-    if (mood) {
+    if (hasPhoto()) c.drawImage(photo, -36, -84, 72, 74);
+    else TANK_COLORS.forEach((fill, i) => circle(c, -14 + i * 14, -74, 3, fill));
+    if (hasPhoto()) { /* the photo fills the window */ } else if (mood) {
       shape(c, '#fbfcff', p => p.roundRect(-32, -22, 64, 40, 14), 3);
       c.translate(0, -45); theo(c, mood, time);
     } else shape(c, '#5a6bb0', p => p.roundRect(-20, -46, 40, 60, 12), 3); // empty seat
@@ -308,5 +323,5 @@ const Draw = (() => {
     for (let i = 0; i < 5; i++) shape(c, '#ffd23f', p => { const x = cx - 84 + i * 38; p.moveTo(x, y + 18); p.lineTo(x + 10, y + 2); p.lineTo(x + 22, y + 2); p.lineTo(x + 12, y + 18); p.closePath(); }, 0);
   }
 
-  return { TANK_COLORS, TANK_H, ENGINE_H, INK, height, rocket, astronaut, tank, engine, flame, star, balloon, cloud, sky, sun, island, circle, shape };
+  return { TANK_COLORS, TANK_H, ENGINE_H, INK, height, rocket, astronaut, medal, hasPhoto, tank, engine, flame, star, balloon, cloud, sky, sun, island, circle, shape };
 })();

@@ -265,7 +265,14 @@
     const outside = phase === 'title' || arrived && (phase === 'arrive' || phase === 'done');
     Draw.rocket(c, rocket, { time, mood: outside ? null : mood, squash, chute, flame: flying });
     c.restore();
-    if (outside) { // Theo waves hello beside the pad, and floats out to meet the star
+    if (Draw.hasPhoto()) {
+      if (outside && phase !== 'title') {
+        c.save();
+        c.translate(centre + big * 1.5, starY + big * (H < 500 ? 1.1 : 0.45) + (calm.matches ? 0 : Math.sin(time * 1.6) * 7));
+        Draw.medal(c, big * 0.62);
+        c.restore();
+      }
+    } else if (outside) { // Theo waves hello beside the pad, and floats out to meet the star
       const wave = calm.matches ? 0 : Math.sin(time * 6), k = phase === 'title' ? Math.max(0.9, size * 1.15) : big / 62;
       c.save();
       if (phase === 'title') c.translate(centre + Math.max(118, 138 * Math.min(1, size)), base + 14);

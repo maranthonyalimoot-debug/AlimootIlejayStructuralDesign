@@ -5,3 +5,6 @@ node_modules/
 .DS_Store
 .vercel/
 *.log
+
+# Personal photo for the rocket game, never commit
+rocket-game/photo/
