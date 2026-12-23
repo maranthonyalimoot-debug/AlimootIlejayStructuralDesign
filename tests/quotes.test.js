@@ -1,0 +1,58 @@
+// Run: node --test tests/quotes.test.js   (sample percentages only)
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { calcQuote, calcSplit, nextQuoteNo, quoteFieldsFromLead } = require('../alimo-ot-ilejay-pwa/admin/js/quotes.js');
+const P = ['A', 'B'];
+const quote = (over = {}, split = {}) => ({
+  floorArea: 100, rate: 100, minFee: 5000, scaleMinimum: true, printing: 0, directCosts: 0,
+  scope: [{ id: 'analysis', on: true, share: 80 }, { id: 'signing', on: true, share: 20 }],
+  payments: [{ pct: 33 }, { pct: 33 }, { pct: 34 }],
+  split: { who: { find: 'B', business: 'B', software: 'A', run: 'A', sign: 'A' },
+    shares: { find: 5, business: 15, software: 10, run: 30, sign: 20, check: 4 },
+    softwareUsed: true, secondCheck: true, ...split }, ...over,
+});
+const sum = (s) => s.totals.A + s.totals.B + s.fund;
+
+test('fee is area times rate, printing on top', () => {
+  const c = calcQuote(quote({ printing: 500 }));
+  assert.equal(c.fee, 10000); assert.equal(c.total, 10500);
+});
+test('minimum applies, and scales with scope only when asked', () => {
+  const scope = [{ id: 'analysis', on: true, share: 80 }, { id: 'signing', on: false, share: 20 }];
+  assert.equal(calcQuote(quote({ floorArea: 10 })).fee, 5000);
+  assert.equal(calcQuote(quote({ floorArea: 10, scope })).fee, 4000);
+  assert.equal(calcQuote(quote({ floorArea: 10, scope, scaleMinimum: false })).fee, 5000);
+});
+test('payments always add up to the fee', () => {
+  const c = calcQuote(quote({ floorArea: 100.37 }));
+  assert.equal(c.payments.reduce((s, p) => s + p.amount, 0), c.fee);
+});
+test('no scope means no fee', () => {
+  assert.equal(calcQuote(quote({ scope: [{ id: 'analysis', on: false, share: 80 }], scaleMinimum: false })).fee, 0);
+});
+test('split: second check comes out of the signing share', () => {
+  const s = calcSplit(quote(), P);
+  assert.deepEqual(s.totals, { A: 5600, B: 2400 }); assert.equal(s.fund, 2000);
+});
+test('split: no check fee when different people run and sign', () => {
+  const s = calcSplit(quote({}, { who: { find: 'B', business: 'B', software: 'A', run: 'A', sign: 'B' } }), P);
+  assert.deepEqual(s.totals, { A: 4000, B: 4000 });
+});
+test('split: unused software and signing go to the job runner', () => {
+  const scope = [{ id: 'analysis', on: true, share: 100 }, { id: 'signing', on: false, share: 0 }];
+  const s = calcSplit(quote({ scope }, { softwareUsed: false }), P);
+  assert.equal(s.lines.find(l => l.id === 'run').amount, 6000); assert.equal(s.totals.B, 2000);
+});
+test('split: direct costs come off first and nothing is lost', () => {
+  const q = quote({ directCosts: 1337, floorArea: 123.45 });
+  assert.equal(sum(calcSplit(q, P)), calcQuote(q).fee - 1337);
+});
+test('quote numbers count up per year', () => {
+  const list = [{ quoteNo: 'STK-Q-2026-009' }, { quoteNo: 'STK-Q-2025-050' }];
+  assert.equal(nextQuoteNo(list, '2026'), 'STK-Q-2026-010');
+  assert.equal(nextQuoteNo(list, '2027'), 'STK-Q-2027-001');
+});
+test('project facts are read from a converted lead', () => {
+  const f = quoteFieldsFromLead({ id: 1, name: 'Ana', company: 'Cruz Homes', notes: 'Project: House\nLocation: Iloilo\nStoreys: 2\nFloor area: 1,200 sq.m.' });
+  assert.equal(f.floorArea, 1200); assert.equal(f.location, 'Iloilo'); assert.equal(f.attention, 'Ana');
+});

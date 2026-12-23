@@ -217,6 +217,29 @@ function rowToComment(row) {
   };
 }
 
+// Client-facing fields get columns; the parts only the editor reads are JSON.
+const QUOTE_COLUMNS = {
+  quoteNo: 'quote_no', quoteDate: 'quote_date', status: 'status', leadId: 'lead_id',
+  clientName: 'client_name', attention: 'attention', projectName: 'project_name',
+  location: 'location', description: 'description', floorArea: 'floor_area',
+  rate: 'rate', minFee: 'min_fee', scaleMinimum: 'scale_minimum', printing: 'printing',
+  directCosts: 'direct_costs', validityDays: 'validity_days', terms: 'terms',
+  scope: 'scope', payments: 'payments', split: 'split',
+};
+const QUOTE_NUMBERS = ['floorArea', 'rate', 'minFee', 'printing', 'directCosts', 'validityDays'];
+function quoteToRow(quote) {
+  const row = {};
+  for (const [key, col] of Object.entries(QUOTE_COLUMNS)) {
+    if (key in quote) row[col] = QUOTE_NUMBERS.includes(key) ? Number(quote[key]) || 0 : quote[key];
+  }
+  return row;
+}
+function rowToQuote(row) {
+  const quote = { id: row.id, createdAt: row.created_at, updatedAt: row.updated_at };
+  for (const [key, col] of Object.entries(QUOTE_COLUMNS)) quote[key] = row[col];
+  return quote;
+}
+
 function orThrow({ data, error }) {
   if (error) throw error;
   return data;
@@ -303,6 +326,32 @@ const Store = {
   },
   moveProject(id, status) { return this.updateProject(id, { status }); },
   async deleteProject(id) { orThrow(await sb.from('projects').delete().eq('id', id)); },
+
+  // ---- Quotes ----
+  async listQuotes() {
+    const rows = orThrow(await sb.from('quotes').select('*').order('quote_no', { ascending: true }));
+    return rows.map(rowToQuote);
+  },
+  async createQuote(data) {
+    const rows = orThrow(await sb.from('quotes').insert(quoteToRow(data)).select());
+    return rowToQuote(rows[0]);
+  },
+  async updateQuote(id, patch) {
+    const rows = orThrow(
+      await sb.from('quotes').update({ ...quoteToRow(patch), updated_at: new Date().toISOString() })
+        .eq('id', id).select()
+    );
+    return rows[0] ? rowToQuote(rows[0]) : null;
+  },
+  async deleteQuote(id) { orThrow(await sb.from('quotes').delete().eq('id', id)); },
+  async getQuoteSettings() {
+    const rows = orThrow(await sb.from('quote_settings').select('data').eq('id', 1));
+    return rows[0]?.data || null;
+  },
+  async saveQuoteSettings(data) {
+    const rows = orThrow(await sb.from('quote_settings').upsert({ id: 1, data }).select('data'));
+    return rows[0].data;
+  },
 
   // ---- Meeting notes: shared Notion-style pages + attributed comments ----
   async listNotes() {
