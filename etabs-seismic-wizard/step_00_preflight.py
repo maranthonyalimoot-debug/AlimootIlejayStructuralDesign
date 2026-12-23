@@ -15,7 +15,8 @@ What it does
     The wizard only reports what it finds. It never changes the model.
 
 ETABS tables read
-    "Story Definitions", "Load Pattern Definitions - Auto Seismic - UBC 97", "Base Reactions"
+    "Story Definitions", "Load Pattern Definitions - Auto Seismic - UBC 97",
+    "Load Pattern Definitions" (optional: load type Seismic / Seismic (Drift)), "Base Reactions"
     (optional), "Load Case Definitions - Response Spectrum" (optional)
 
 `shared` keys read     none (this is the first step)
@@ -23,7 +24,7 @@ ETABS tables read
 """
 
 import settings
-from etabs_tables import (find_name, is_yes, largest_abs, read_table, rows_where, same_name,
+from etabs_tables import (find_name, get_value, is_yes, largest_abs, read_table, rows_where, same_name,
                           select_rows, to_number, to_text)
 from log_file import log
 from step_result import StepResult
@@ -36,6 +37,7 @@ WRITES = ["stories_top_down", "story_height_m", "story_elevation_m", "seismic_st
 
 STORY_TABLE = "Story Definitions"
 AUTO_SEISMIC_TABLE = "Load Pattern Definitions - Auto Seismic - UBC 97"
+LOAD_PATTERNS_TABLE = "Load Pattern Definitions"
 BASE_REACTIONS_TABLE = "Base Reactions"
 RS_CASE_TABLE = "Load Case Definitions - Response Spectrum"
 ETABS_BASE_STORY = "Base"          # ETABS default bottom story, not in "Story Definitions"
@@ -252,16 +254,20 @@ def _pattern_direction(parent_row):
 
 
 def _read_seismic_patterns(model, shared, result, found_rows):
-    """Find design and drift patterns for X and Y. BLOCK if a design pattern is missing."""
+    """
+    Find the design and drift seismic patterns for X and Y from what is defined in ETABS:
+    every UBC 97 auto-seismic pattern, its direction (X Dir? / Y Dir? flags) and its load type
+    ("Seismic" = design, "Seismic (Drift)" = drift). Names like EX or EQX do not matter.
+    BLOCK if no design pattern is found for X or Y.
+    """
     rows = read_table(model, AUTO_SEISMIC_TABLE, result)
     groups = _group_auto_seismic_rows(rows)
+    pattern_types = _read_pattern_types(model, result)
     patterns = {}
     for key, wanted in PATTERNS_WANTED.items():
-        patterns[key] = _pick_pattern(groups, wanted, found_rows, result)
+        patterns[key] = _pick_pattern(groups, pattern_types, wanted, found_rows, result)
     if patterns["design_x"] == "" or patterns["design_y"] == "":
-        result.add_message("BLOCK", "No UBC 97 auto-seismic pattern was found for both X and Y. Define "
-                                    f"{settings.SEISMIC_PATTERN_X} and {settings.SEISMIC_PATTERN_Y} (or set "
-                                    "their names in settings.py), run, then Re-check.")
+        _block_no_design_pattern(groups, pattern_types, result)
         return False
 
     shared["patterns"] = patterns
@@ -278,38 +284,86 @@ def _read_seismic_patterns(model, shared, result, found_rows):
     return True
 
 
-def _pattern_candidates(groups, wanted):
-    """Parent names with the right direction and with / without "DRIFT" in the name."""
+def _read_pattern_types(model, result):
+    """
+    {pattern name: load type text} from "Load Pattern Definitions", e.g. {"EQX": "Seismic",
+    "EQX_DRIFT": "Seismic (Drift)"}. {} if the table is not available (then the name is used).
+    """
+    pattern_types = {}
+    for row in read_table(model, LOAD_PATTERNS_TABLE, result, required=False):
+        name = to_text(get_value(row, "Name", "Load Pattern", "LoadPat"))
+        load_type = to_text(get_value(row, "Type", "Load Type", "Design Type"))
+        if name:
+            pattern_types[name] = load_type
+    return pattern_types
+
+
+def _is_drift_pattern(pattern_name, pattern_types):
+    """
+    True for a drift-level seismic pattern. Uses the ETABS load type "Seismic (Drift)" when known,
+    otherwise the word DRIFT in the name.
+    """
+    real_name = find_name(list(pattern_types.keys()), pattern_name)
+    if real_name is not None and pattern_types[real_name]:
+        return "drift" in pattern_types[real_name].lower()
+    return "DRIFT" in pattern_name.upper()
+
+
+def _how_type_was_found(pattern_name, pattern_types):
+    """Text for the 'How it was found' column."""
+    if find_name(list(pattern_types.keys()), pattern_name) is not None:
+        return "detected: auto-seismic UBC 97, direction flags and load type"
+    return "detected: auto-seismic UBC 97, direction flags and name"
+
+
+def _pattern_candidates(groups, pattern_types, wanted):
+    """Auto-seismic patterns with the wanted direction and the wanted type (design or drift)."""
     candidates = []
     for parent_name, group in groups.items():
-        has_drift_word = "DRIFT" in parent_name.upper()
         same_direction = _pattern_direction(group["parent"]) == wanted["direction"]
-        if same_direction and has_drift_word == wanted["is_drift"]:
+        same_kind = _is_drift_pattern(parent_name, pattern_types) == wanted["is_drift"]
+        if same_direction and same_kind:
             candidates.append(parent_name)
     return candidates
 
 
-def _pick_pattern(groups, wanted, found_rows, result):
-    """Use the name from settings.py if it exists, else auto-detect. Returns the real name or ''."""
+def _pick_pattern(groups, pattern_types, wanted, found_rows, result):
+    """
+    One pattern for this direction and type. If ETABS has several, the name in settings.py
+    decides; otherwise the first one is used with a WARN. Returns the real name or ''.
+    """
     label = wanted["label"]
-    settings_name = wanted["settings_name"]
-    real_name = find_name(list(groups.keys()), settings_name)     # None if not in the model
-    if settings_name and real_name is not None:
-        found_rows.append([label, real_name, "settings.py"])
-        return real_name
-
-    candidates = _pattern_candidates(groups, wanted)
+    candidates = _pattern_candidates(groups, pattern_types, wanted)
     if not candidates:
         found_rows.append([label, "(none)", "not found"])
         return ""
+    if len(candidates) == 1:
+        chosen = candidates[0]
+        found_rows.append([label, chosen, _how_type_was_found(chosen, pattern_types)])
+        return chosen
+
+    chosen = find_name(candidates, wanted["settings_name"])
+    if chosen is not None:
+        found_rows.append([label, chosen, "several found; settings.py name used"])
+        return chosen
     chosen = candidates[0]
-    found_rows.append([label, chosen, "auto-detected"])
-    result.add_message("NOTE", f"'{settings_name}' was not found, so '{chosen}' was auto-detected as "
-                               f"{label}. Change the name in settings.py if this is wrong.")
-    if len(candidates) > 1:
-        result.add_message("WARN", f"Several patterns could be {label}: {', '.join(candidates)}. "
-                                   f"'{chosen}' was used. Set the name in settings.py.")
+    found_rows.append([label, chosen, "several found; first one used"])
+    result.add_message("WARN", f"Several patterns could be {label}: {', '.join(candidates)}. "
+                               f"'{chosen}' was used. Put the one you want in settings.py.")
     return chosen
+
+
+def _block_no_design_pattern(groups, pattern_types, result):
+    """BLOCK message that lists what WAS found, so the engineer can see what is wrong."""
+    found = []
+    for parent_name, group in groups.items():
+        direction = _pattern_direction(group["parent"]).upper() or "no direction"
+        kind = "drift" if _is_drift_pattern(parent_name, pattern_types) else "design"
+        found.append(f"{parent_name} ({direction}, {kind})")
+    found_text = ", ".join(found) if found else "none"
+    result.add_message("BLOCK", "A UBC 97 auto-seismic DESIGN pattern (load type 'Seismic') is needed "
+                                f"for both X and Y. Auto-seismic patterns found: {found_text}. "
+                                "Define the missing one in ETABS, run, then Re-check.")
 
 
 def _eccentricity_steps(group, direction, result):

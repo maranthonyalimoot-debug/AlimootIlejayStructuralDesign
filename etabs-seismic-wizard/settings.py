@@ -22,7 +22,9 @@ ETABS_UNITS_KN_M_C = 6
 GRAVITY_G = 9.80665  # m/s²
 
 # ----------------------------------------------------------------------------- load patterns / cases
-# Auto-seismic load patterns (each one has the 3 eccentricity variants: no e, +e, -e).
+# Auto-seismic load patterns. The wizard FINDS them by itself from ETABS (UBC 97 auto-seismic,
+# X/Y direction flags, load type "Seismic" or "Seismic (Drift)"), whatever their names are.
+# These names are only used to choose when ETABS has SEVERAL patterns of the same kind.
 SEISMIC_PATTERN_X = "EX"
 SEISMIC_PATTERN_Y = "EY"
 

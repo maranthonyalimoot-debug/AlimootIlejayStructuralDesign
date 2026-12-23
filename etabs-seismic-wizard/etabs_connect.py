@@ -198,8 +198,8 @@ class EtabsModel:
         try:
             return_code = self.sap_model.SetPresentUnits(settings.ETABS_UNITS_KN_M_C)
             log(f"SetPresentUnits(kN, m, C) returned {return_code}")
+            self._select_everything_for_display()          # first: tables only list selected cases
             self._table_names = self._read_available_table_names()
-            self._select_everything_for_display()
         except Exception:
             self.close()                        # give the user's units back before stopping
             raise
@@ -317,12 +317,43 @@ class EtabsModel:
         exact_name = self._exact_table_name(table_name)
         if exact_name is None:
             return None
-        column_names, rows = self._read_table_any_way(exact_name)
+        column_keys, rows = self._read_table_any_way(exact_name)
+        column_names = self._column_titles(exact_name, column_keys)
         table = []
         for row in rows:
             table.append(dict(zip(column_names, row)))
         self._cache[table_name] = table
         return table
+
+    def _column_titles(self, table_name, column_keys):
+        """
+        The API gives column KEYS (e.g. "XDir", "EccRatio"), but the steps use the column TITLES
+        you see in ETABS and in Excel exports (e.g. "X Dir?", "Ecc Ratio"). Translate keys to titles.
+        A key without a known title is kept as it is.
+        """
+        key_to_title = self._read_field_titles(table_name)
+        titles = []
+        for key in column_keys:
+            titles.append(key_to_title.get(key, key))
+        return titles
+
+    def _read_field_titles(self, table_name):
+        """{column key: column title} from DatabaseTables.GetAllFieldsInTable. {} if it fails."""
+        try:
+            result = self.sap_model.DatabaseTables.GetAllFieldsInTable(table_name, 0, 0, [], [], [], [], [])
+            arrays, _, return_code = split_com_output(result)
+        except Exception as error:
+            log(f"GetAllFieldsInTable('{table_name}') failed: {error}")
+            return {}
+        if len(arrays) < 2:
+            log(f"GetAllFieldsInTable('{table_name}') returned {return_code} with no field list")
+            return {}
+        field_keys = arrays[0]                      # e.g. "XDir"
+        field_titles = arrays[1]                    # e.g. "X Dir?"
+        key_to_title = {}
+        for key, title in zip(field_keys, field_titles):
+            key_to_title[key] = title or key
+        return key_to_title
 
     def _exact_table_name(self, table_name):
         """ETABS table names are matched without caring about upper/lower case."""

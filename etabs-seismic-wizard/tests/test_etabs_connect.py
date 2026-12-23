@@ -59,3 +59,24 @@ def test_looks_like_units_row():
     assert looks_like_units_row(["", "m", "kN"]) is True
     assert looks_like_units_row(["", "", ""]) is False
     assert looks_like_units_row(["L2", "m"]) is False
+
+
+class _FakeDatabaseTables:
+    """Answers GetAllFieldsInTable like comtypes does: (keys, titles, descriptions, units, importable, ret)."""
+    def GetAllFieldsInTable(self, table_name, version, count, keys, titles, descriptions, units, importable):
+        return (0, 3, ["Name", "XDir", "EccRatio"], ["Name", "X Dir?", "Ecc Ratio"],
+                ["", "", ""], ["", "", ""], [True, True, True], 0)
+
+
+class _FakeSapModel:
+    DatabaseTables = _FakeDatabaseTables()
+
+
+def test_live_column_keys_are_translated_to_titles():
+    # The live API gives keys like "XDir"; the steps need the titles shown in ETABS ("X Dir?").
+    from etabs_connect import EtabsModel
+    model = EtabsModel.__new__(EtabsModel)          # skip __init__ (no ETABS here)
+    model.sap_model = _FakeSapModel()
+    titles = model._column_titles("Load Pattern Definitions - Auto Seismic - UBC 97",
+                                  ["Name", "XDir", "EccRatio", "Unknown"])
+    assert titles == ["Name", "X Dir?", "Ecc Ratio", "Unknown"]

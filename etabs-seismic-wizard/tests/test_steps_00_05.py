@@ -189,7 +189,20 @@ def test_preflight_auto_detects_other_pattern_names():
     shared, results = run_steps(FakeModel(tables), 1)
     assert shared["patterns"] == {"design_x": "EQX", "design_y": "EQY",
                                   "drift_x": "EQX_DRIFT", "drift_y": "EQY_DRIFT"}
-    assert len(message_texts(results[0], "NOTE")) >= 4
+    assert results[0].status != "BLOCK"
+
+
+def test_preflight_uses_load_type_not_the_name():
+    # Drift patterns named without the word DRIFT: the ETABS load type "Seismic (Drift)" decides.
+    tables = make_tables()
+    tables[AUTO_SEISMIC] = auto_seismic_table("QX", "QY") + auto_seismic_table("QX_D", "QY_D")
+    tables["Load Pattern Definitions"] = make_rows(
+        ["Name", "Type"],
+        [["QX", "Seismic"], ["QY", "Seismic"],
+         ["QX_D", "Seismic (Drift)"], ["QY_D", "Seismic (Drift)"]])
+    shared, results = run_steps(FakeModel(tables), 1)
+    assert shared["patterns"] == {"design_x": "QX", "design_y": "QY",
+                                  "drift_x": "QX_D", "drift_y": "QY_D"}
 
 
 def test_preflight_notes_combos_with_scaled_in_the_name():
