@@ -2,9 +2,9 @@
 // centred on x = 0. The sun is at the top left, so shade falls on the right.
 const Draw = (() => {
   const TANK_COLORS = ['#ff5a4d', '#ffc928', '#3f8cff'];
-  const W = 84, TANK_H = 52, CABIN_H = 86, NOSE_H = 54;
+  const W = 84, TANK_H = 52, CABIN_H = 92, NOSE_H = 58, BAND_H = 30;
   const ENGINE_H = [30, 42, 56];
-  const INK = '#23305e';
+  const INK = '#23305e', BLACK = '#2b2f3d';
 
   function shape(c, fill, path, line = 4) {
     c.beginPath();
@@ -27,84 +27,148 @@ const Draw = (() => {
     c.beginPath(); p(c); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
   }
 
+  // White like a Falcon 9, with a coloured stripe so little ones can still choose.
   function tank(c, color) {
-    body(c, TANK_H, TANK_COLORS[color], 13);
-    shape(c, 'rgba(255,255,255,.92)', p => { // fuel drop
-      p.moveTo(0, -42); p.bezierCurveTo(20, -20, 11, -9, 0, -9); p.bezierCurveTo(-11, -9, -20, -20, 0, -42);
+    body(c, TANK_H, '#fbfcff', 7);
+    c.fillStyle = TANK_COLORS[color]; c.fillRect(-W / 2 + 2, -15, W - 4, 11);
+    c.fillStyle = 'rgba(20,20,80,.17)'; c.fillRect(W * 0.2, -15, W * 0.3 - 2, 11);
+    shape(c, TANK_COLORS[color], p => { // fuel drop
+      p.moveTo(0, -46); p.bezierCurveTo(16, -30, 9, -20, 0, -20); p.bezierCurveTo(-9, -20, -16, -30, 0, -46);
     }, 0);
   }
 
   function bell(c, x, w, h) {
     shape(c, '#8d99b8', p => {
-      p.moveTo(x - w * 0.28, -h); p.lineTo(x + w * 0.28, -h);
+      p.moveTo(x - w * 0.26, -h); p.lineTo(x + w * 0.26, -h);
       p.quadraticCurveTo(x + w * 0.34, -h * 0.35, x + w / 2, 0); p.lineTo(x - w / 2, 0);
-      p.quadraticCurveTo(x - w * 0.34, -h * 0.35, x - w * 0.28, -h);
-    });
-    shape(c, '#c7d0e4', p => p.roundRect(x - w / 2 - 2, -9, w + 4, 9, 4), 3);
+      p.quadraticCurveTo(x - w * 0.34, -h * 0.35, x - w * 0.26, -h);
+    }, 3);
+    shape(c, '#c7d0e4', p => p.roundRect(x - w / 2 - 1, -6, w + 2, 6, 3), 2.5);
   }
+  // Clusters of small bells under a black skirt. The big one is a ring of nine, five of them in view.
+  const NOZZLES = [[[0, 34]], [[-25, 25], [25, 25], [0, 27]], [[-34, 17], [34, 17], [-18, 19], [18, 19], [0, 21]]];
   function engine(c, i) {
-    if (i === 0) bell(c, 0, 34, ENGINE_H[0]);
-    if (i === 1) bell(c, 0, 64, ENGINE_H[1]);
-    if (i === 2) { bell(c, -27, 48, ENGINE_H[2]); bell(c, 27, 48, ENGINE_H[2]); bell(c, 0, 56, ENGINE_H[2]); }
+    for (const [x, w] of NOZZLES[i]) bell(c, x, w, i ? 27 : ENGINE_H[0]);
+    if (i) shape(c, BLACK, p => p.roundRect(-W / 2, -ENGINE_H[i], W, ENGINE_H[i] - 25, 5));
   }
 
   function flame(c, i, time) {
-    const nozzles = [[[0, 30]], [[0, 56]], [[-27, 42], [27, 42], [0, 54]]][i];
     const long = [58, 98, 140][i] * (1 + 0.13 * Math.sin(time * 40));
     for (const [k, fill] of [[1, '#ff7a1a'], [0.68, '#ffd23f'], [0.36, '#fff8d8']])
-      for (const [x, w] of nozzles) shape(c, fill, p => {
+      for (const [x, w] of NOZZLES[i]) shape(c, fill, p => {
         p.moveTo(x - w * k / 2, 0);
         p.bezierCurveTo(x - w * k * 0.7, long * k * 0.5, x - 4, long * k * 0.8, x, long * k);
         p.bezierCurveTo(x + 4, long * k * 0.8, x + w * k * 0.7, long * k * 0.5, x + w * k / 2, 0);
       }, 0);
   }
 
-  // Tala is a tarsier: enormous eyes, thin round ears.
-  function tala(c, mood, time) {
+  // Theo's head in a space helmet, about 32 units in radius.
+  function theo(c, mood, time) {
     const blink = mood !== 'happy' && time % 3.4 < 0.13;
+    circle(c, 0, 0, 32, '#fbfcff', 3);
+    for (const s of [-1, 1]) shape(c, '#c7d0e4', p => p.roundRect(s * 32 - 4, -8, 8, 17, 4), 2.5);
+    c.save();
+    c.beginPath(); c.ellipse(0, 2, 26, 25, 0, 0, 7); c.clip();
+    c.fillStyle = '#3b4a86'; c.fillRect(-32, -32, 64, 64);
+    oval(c, 0, -3, 24.5, 24, '#1d1b22');            // hair behind
+    oval(c, 0, 7, 21.5, 20, '#dda577');             // face
+    shape(c, '#1d1b22', p => {                      // short fringe, swept to one side
+      p.moveTo(-23, 6); p.quadraticCurveTo(-27, -28, 0, -28); p.quadraticCurveTo(27, -28, 23, 6);
+      p.quadraticCurveTo(20, 0, 19, -5); p.lineTo(14, -9); p.lineTo(10, -4); p.lineTo(5, -9); p.lineTo(-1, -4);
+      p.lineTo(-7, -7); p.lineTo(-13, -2); p.quadraticCurveTo(-20, -2, -23, 6);
+    }, 0);
+    c.strokeStyle = '#1d1b22'; c.lineCap = 'round';
     for (const s of [-1, 1]) {
-      oval(c, s * 23, -15, 8, 12, '#a8693a', 2.5, s * 0.5);
-      oval(c, s * 23, -14, 4, 7, '#f6b79a', 0, s * 0.5);
-    }
-    oval(c, 0, 1, 25, 22, '#c4844d', 2.5);
-    oval(c, 0, 13, 11, 8, '#f3d3ab');
-    for (const s of [-1, 1]) {
-      const x = s * 11.5;
+      const x = s * 9.5;
+      oval(c, s * 14, 15, 4, 2.6, 'rgba(240,110,90,.45)');
       if (mood === 'happy' || blink) {
-        c.beginPath(); c.arc(x, blink ? -7 : 2, 8, blink ? 0.3 : Math.PI + 0.2, blink ? Math.PI - 0.3 : -0.2);
-        c.lineWidth = 4; c.lineCap = 'round'; c.strokeStyle = INK; c.stroke();
+        c.beginPath(); c.arc(x, blink ? 5 : 10, 4.5, blink ? 0.2 : Math.PI + 0.2, blink ? Math.PI - 0.2 : -0.2);
+        c.lineWidth = 2.6; c.stroke();
       } else {
-        circle(c, x, -2, 11.5, '#ffb52e', 2.5);
-        circle(c, x, -2, mood === 'worried' ? 4 : 7, INK);
-        circle(c, x - 3, -5, 2.6, '#fff');
+        oval(c, x, 7.5, 5.6, 5.8, '#fff');
+        circle(c, x, 7.5, mood === 'worried' ? 3 : 4.6, '#2a1a14');
+        circle(c, x - 1.6, 5.7, 1.6, '#fff');
       }
+      c.beginPath(); c.moveTo(x - s * 4, mood === 'worried' ? -3 : -1); c.lineTo(x + s * 4, mood === 'worried' ? 0.5 : -0.5);
+      c.lineWidth = 1.8; c.stroke();
     }
-    oval(c, 0, 9, 3.4, 2.4, INK);
-    c.beginPath();
-    if (mood === 'worried') c.arc(0, 19, 4, Math.PI + 0.3, -0.3); else c.arc(0, 11, 6, 0.3, Math.PI - 0.3);
-    c.lineWidth = 2.6; c.lineCap = 'round'; c.strokeStyle = INK; c.stroke();
+    c.beginPath(); c.arc(0, 11.5, 1.8, 0.3, Math.PI - 0.3); c.lineWidth = 1.5; c.strokeStyle = '#a86d48'; c.stroke();
+    if (mood === 'happy') shape(c, '#a8323a', p => { p.moveTo(-7, 16); p.quadraticCurveTo(0, 28, 7, 16); p.closePath(); }, 1.5);
+    else {
+      c.beginPath();
+      if (mood === 'worried') c.arc(0, 22, 4, Math.PI + 0.3, -0.3); else c.arc(0, 13.5, 6, 0.4, Math.PI - 0.4);
+      c.lineWidth = 2.2; c.strokeStyle = '#8c3f38'; c.stroke();
+    }
+    oval(c, -15, -12, 4, 9, 'rgba(255,255,255,.5)', 0, 0.7); // shine on the visor
+    c.restore();
+    c.beginPath(); c.ellipse(0, 2, 26, 25, 0, 0, 7); c.lineWidth = 3; c.strokeStyle = INK; c.stroke();
   }
 
+  // Theo from head to boots, waving. The boots stand on y = 0.
+  function astronaut(c, mood, time, wave) {
+    const suit = '#fbfcff', trim = '#ff7a1a';
+    c.save(); c.translate(0, -94);
+    shape(c, '#c7d0e4', p => p.roundRect(-29, 26, 58, 38, 9), 3); // backpack
+    for (const s of [-1, 1]) {
+      shape(c, suit, p => p.roundRect(s * 11 - 10, 58, 20, 30, 7), 3);
+      shape(c, BLACK, p => p.roundRect(s * 12 - 12, 82, 24, 12, 6), 3);
+      c.save(); c.translate(s * 20, 36);
+      c.rotate(s > 0 ? -2.3 + wave * 0.3 : 0.45);
+      shape(c, suit, p => p.roundRect(-8, -5, 16, 34, 8), 3);
+      c.fillStyle = trim; c.fillRect(-6.5, 16, 13, 5);
+      circle(c, 0, 30, 8.5, trim, 3);
+      c.restore();
+    }
+    shape(c, suit, p => p.roundRect(-22, 25, 44, 44, 13), 3);
+    shape(c, '#dfe5f3', p => p.roundRect(-12, 42, 24, 15, 4), 2.5);
+    TANK_COLORS.forEach((fill, i) => circle(c, (i - 1) * 7, 49.5, 2.6, fill));
+    theo(c, mood, time);
+    c.restore();
+  }
+
+  // mood null means nobody is inside.
   function cabin(c, mood, time) {
-    body(c, CABIN_H, '#fffaf0', 14);
-    circle(c, 0, -43, 34, '#ff8fb1', 4);
-    circle(c, 0, -43, 28, '#9be3ff', 3);
-    c.save(); c.beginPath(); c.arc(0, -43, 27, 0, 7); c.clip();
-    c.translate(0, -39); tala(c, mood, time);
+    body(c, CABIN_H, '#fbfcff', 7);
+    c.save(); c.beginPath(); c.roundRect(-36, -84, 72, 74, 25); c.clip();
+    c.fillStyle = '#31407a'; c.fillRect(-36, -84, 72, 74);
+    TANK_COLORS.forEach((fill, i) => circle(c, -14 + i * 14, -74, 3, fill));
+    if (mood) {
+      shape(c, '#fbfcff', p => p.roundRect(-32, -22, 64, 40, 14), 3);
+      c.translate(0, -45); theo(c, mood, time);
+    } else shape(c, '#5a6bb0', p => p.roundRect(-20, -46, 40, 60, 12), 3); // empty seat
     c.restore();
+    c.beginPath(); c.roundRect(-36, -84, 72, 74, 25); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
     c.save(); c.translate(0, -CABIN_H);
-    shape(c, '#ff8fb1', p => { p.moveTo(-W / 2, 0); p.quadraticCurveTo(-34, -40, 0, -NOSE_H); p.quadraticCurveTo(34, -40, W / 2, 0); p.closePath(); });
-    shape(c, 'rgba(20,20,80,.15)', p => { p.moveTo(17, -2); p.quadraticCurveTo(18, -28, 2, -NOSE_H + 5); p.quadraticCurveTo(32, -34, W / 2 - 3, -2); p.closePath(); }, 0);
+    const cone = p => { p.moveTo(-W / 2, 0); p.bezierCurveTo(-W / 2, -34, -20, -NOSE_H, 0, -NOSE_H); p.bezierCurveTo(20, -NOSE_H, W / 2, -34, W / 2, 0); p.closePath(); };
+    shape(c, '#fbfcff', cone);
+    shape(c, 'rgba(20,20,80,.15)', p => { p.moveTo(17, -2); p.quadraticCurveTo(17, -34, 3, -NOSE_H + 3); p.bezierCurveTo(22, -NOSE_H + 4, W / 2 - 3, -32, W / 2 - 3, -2); p.closePath(); }, 0);
     c.restore();
   }
 
-  function fins(c) {
-    for (const s of [-1, 1]) shape(c, s < 0 ? '#ff8fb1' : '#e56f96', p => {
-      p.moveTo(s * W / 2, -46); p.quadraticCurveTo(s * 70, -34, s * 74, 12); p.quadraticCurveTo(s * 58, -4, s * W / 2, -5); p.closePath();
-    });
+  // The black band that carries the grid fins and the name.
+  function band(c) {
+    for (const s of [-1, 1]) {
+      shape(c, '#8d99b8', p => p.roundRect(s * 55 - 13, -25, 26, 19, 3), 3);
+      c.lineWidth = 2;
+      for (const k of [-5, 5]) { c.beginPath(); c.moveTo(s * 55 + k, -25); c.lineTo(s * 55 + k, -6); c.stroke(); }
+      c.beginPath(); c.moveTo(s * 55 - 13, -15.5); c.lineTo(s * 55 + 13, -15.5); c.stroke();
+    }
+    shape(c, BLACK, p => p.roundRect(-W / 2, -BAND_H, W, BAND_H, 3));
+    c.fillStyle = '#fff'; c.font = '800 24px "Baloo 2", system-ui, sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('THEO', 0, -BAND_H / 2 + 2);
   }
 
-  const height = r => (r.engine === null ? 42 : ENGINE_H[r.engine]) + r.tanks.length * TANK_H + CABIN_H + NOSE_H;
+  // Landing legs lie flat for launch and swing out (open = 1) for the trip home.
+  function legs(c, open, drop) {
+    for (const s of [-1, 1]) {
+      const footX = s * (W / 2 + 6 + open * 38), footY = -52 + open * (52 + drop);
+      if (open > 0.1) { c.beginPath(); c.moveTo(s * W / 2, -40); c.lineTo(footX, footY - 4); c.lineWidth = 6; c.strokeStyle = INK; c.stroke(); }
+      shape(c, BLACK, p => { p.moveTo(s * (W / 2 - 6), -8); p.lineTo(s * (W / 2 + 7), -10); p.lineTo(footX + s * 5, footY); p.lineTo(footX - s * 6, footY); p.closePath(); }, 3);
+    }
+  }
+
+  const height = r => (r.engine === null ? 42 : ENGINE_H[r.engine]) + r.tanks.length * TANK_H + BAND_H + CABIN_H + NOSE_H;
 
   function rocket(c, r, o) {
     if (o.flame) flame(c, r.engine, o.time);
@@ -115,15 +179,18 @@ const Draw = (() => {
     } else engine(c, r.engine);
     c.save();
     c.translate(0, -(r.engine === null ? 42 : ENGINE_H[r.engine]));
-    fins(c);
     r.tanks.forEach((color, i) => {
       const last = i === r.tanks.length - 1 ? o.squash || 0 : 0; // newest tank bounces in
       c.save(); c.scale(1 + last * 0.25, 1 - last * 0.3); tank(c, color); c.restore();
       c.translate(0, -TANK_H * (1 - last * 0.3));
     });
+    band(c);
+    c.translate(0, -BAND_H);
     cabin(c, o.mood, o.time);
     if (o.chute) parachute(c, o.chute);
     c.restore();
+    const base = r.engine === null ? 42 : ENGINE_H[r.engine];
+    c.save(); c.translate(0, -base); if (r.tanks.length) legs(c, o.chute || 0, base); c.restore();
   }
 
   function parachute(c, k) {
@@ -241,5 +308,5 @@ const Draw = (() => {
     for (let i = 0; i < 5; i++) shape(c, '#ffd23f', p => { const x = cx - 84 + i * 38; p.moveTo(x, y + 18); p.lineTo(x + 10, y + 2); p.lineTo(x + 22, y + 2); p.lineTo(x + 12, y + 18); p.closePath(); }, 0);
   }
 
-  return { TANK_COLORS, TANK_H, CABIN_H, ENGINE_H, INK, height, rocket, tank, engine, flame, star, balloon, cloud, sky, sun, island, circle, shape };
+  return { TANK_COLORS, TANK_H, ENGINE_H, INK, height, rocket, astronaut, tank, engine, flame, star, balloon, cloud, sky, sun, island, circle, shape };
 })();

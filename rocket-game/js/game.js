@@ -5,7 +5,7 @@
   const PX_PER_M = 7;             // how tall the climb looks on screen
   const COLORS = Draw.TANK_COLORS;
   const NUMBERS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five'];
-  const CHEERS = ['Hooray! Tala reached the star!', 'You did it! Great rocket!', 'Wow! Tala hugs the star!'];
+  const CHEERS = ['Hooray! Theo reached the star!', 'You did it! Great rocket!', 'Wow! Theo hugs the star!'];
 
   const rocket = { engine: null, tanks: [] };
   let phase = 'title', sim = null, alt = 0, cam = 0, time = 0, since = 0;
@@ -78,8 +78,8 @@
 
   function launch() {
     if (phase !== 'build') return;
-    if (rocket.engine === null) { tell('Tala needs an engine!'); Sound.off(); return hint('engine'); }
-    if (!rocket.tanks.length) { tell('Tala needs fuel!'); Sound.off(); return hint('tank'); }
+    if (rocket.engine === null) { tell('Theo needs an engine!'); Sound.off(); return hint('engine'); }
+    if (!rocket.tanks.length) { tell('Theo needs fuel!'); Sound.off(); return hint('tank'); }
     setPhase('count');
     countdown = 4;
     mood = 'ok';
@@ -107,7 +107,7 @@
     markEngine();
     mood = 'ok'; alt = 0; chute = 0; sim = null; bits = []; floaters = [];
     setPhase('build');
-    tell('Pick an engine!', 'Tala wants to visit the star! Pick an engine!');
+    tell('Pick an engine!', 'Theo wants to visit the star! Pick an engine!');
     hint('engine');
   }
 
@@ -262,8 +262,18 @@
     if (phase === 'heavy') c.rotate(Math.sin(since * 9) * 0.05 * Math.max(0, 1 - since / 2));
     if (phase === 'float') c.rotate(Math.sin(since * 2.2) * 0.09 * (alt / fallFrom));
     c.scale(size, size);
-    Draw.rocket(c, rocket, { time, mood, squash, chute, flame: flying });
+    const outside = phase === 'title' || arrived && (phase === 'arrive' || phase === 'done');
+    Draw.rocket(c, rocket, { time, mood: outside ? null : mood, squash, chute, flame: flying });
     c.restore();
+    if (outside) { // Theo waves hello beside the pad, and floats out to meet the star
+      const wave = calm.matches ? 0 : Math.sin(time * 6), k = phase === 'title' ? Math.max(0.9, size * 1.15) : big / 62;
+      c.save();
+      if (phase === 'title') c.translate(centre + Math.max(118, 138 * Math.min(1, size)), base + 14);
+      else { c.translate(centre + big * 1.35, starY + big * (H < 500 ? 1.35 : 0.85) + (calm.matches ? 0 : Math.sin(time * 1.6) * 7)); c.rotate(0.16); }
+      c.scale(k, k);
+      Draw.astronaut(c, 'happy', time, wave);
+      c.restore();
+    }
 
     for (const f of floaters) {
       c.save(); c.translate(f.x, f.y);
@@ -364,7 +374,7 @@
     const up = (base - e.clientY) / size - (rocket.engine === null ? 42 : Draw.ENGINE_H[rocket.engine]);
     const i = Math.floor(up / Draw.TANK_H);
     if (i >= 0 && i < rocket.tanks.length) removeTank(i);
-    else if (i >= rocket.tanks.length && up < rocket.tanks.length * Draw.TANK_H + 150) { hop = 1; Sound.giggle(); }
+    else if (i >= rocket.tanks.length && up < rocket.tanks.length * Draw.TANK_H + 180) { hop = 1; Sound.giggle(); }
   });
   addEventListener('keydown', e => {
     if (e.key === ' ' && phase === 'fly' && floaters.length) { e.preventDefault(); pop(floaters[0]); }

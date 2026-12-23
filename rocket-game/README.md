@@ -1,6 +1,6 @@
-# Tala's rocket
+# Theo's rocket
 
-A rocket game for a pre-kindergarten child. Tala the tarsier wants to visit the star. Pick an engine, stack fuel tanks, press the big red button.
+A rocket game for a pre-kindergarten child. Theo, a cartoon astronaut, wants to visit the star. Pick an engine, stack fuel tanks, press the big red button.
 
 Nothing needs reading: instructions are spoken, and the next thing to press hops. A rocket that fails is never a crash. It either won't lift (needs a bigger engine) or floats home by parachute (needs more fuel).
 
