@@ -1,0 +1,86 @@
+/* Quotes tab: editor, private split panel, and the client's printed copy. */
+.quotes-view{padding:20px 32px 48px;}
+.quotes-view input,.quotes-view select,.quotes-view textarea{
+  font-family:var(--sans);font-size:16px;color:var(--ink);min-width:0;
+  border:1.5px solid var(--line);border-radius:var(--radius);padding:9px 12px;background:#fff;
+}
+.quotes-view tr:focus-visible{outline:2px solid var(--copper);outline-offset:-2px;}
+.quote-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px;}
+.quote-bar strong{margin-right:auto;color:var(--ink);}
+.quote-cols{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start;}
+.quote-form{display:flex;flex-direction:column;gap:16px;min-width:0;}
+.quote-panel,.quote-side{background:var(--bg);border:1px solid var(--line);border-radius:var(--radius);padding:18px;}
+.quote-panel{display:flex;flex-direction:column;gap:12px;}
+.quote-panel h3{font-size:15px;color:var(--ink);}
+.quote-panel h3 span{font-size:12px;font-weight:600;color:var(--muted);margin-left:8px;}
+.quote-panel h4,.quote-side h4{font-size:13px;color:var(--ink);margin-top:6px;}
+.quote-panel label:not(.quote-check){display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700;color:var(--ink-soft);}
+.quote-panel label input,.quote-panel label select,.quote-panel textarea{font-weight:400;width:100%;}
+.quote-panel textarea{resize:vertical;line-height:1.5;}
+.quote-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+.quote-row{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink);}
+.quote-grow,.quote-row .quote-check{flex:1;}
+.quote-check{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink);min-height:32px;cursor:pointer;}
+.quotes-view .quote-check input{width:20px;height:20px;flex:none;padding:0;accent-color:var(--ink);}
+.quote-pct{display:flex;align-items:center;gap:4px;flex:none;}
+.quote-pct input{width:76px;text-align:right;}
+.quote-private{background:var(--bg-alt);}
+.quote-side{position:sticky;top:84px;display:flex;flex-direction:column;gap:10px;}
+.quote-side .btn{width:100%;justify-content:center;}
+#quoteSummary{display:flex;flex-direction:column;gap:7px;}
+.quote-total{display:flex;flex-direction:column;padding-bottom:10px;border-bottom:1px solid var(--line);}
+.quote-total span,.quote-total small{font-size:13px;color:var(--muted);}
+.quote-total b{font-size:30px;line-height:1.2;color:var(--ink);font-variant-numeric:tabular-nums;}
+.quote-line{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--body);}
+.quote-line b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap;}
+.quote-line-strong{font-size:14.5px;}
+.quote-line-strong b{font-weight:800;}
+.quote-side details{font-size:13px;}
+.quote-side summary{cursor:pointer;color:var(--ink-soft);padding:4px 0;}
+.quote-note{background:var(--copper-soft);color:#5c3a17;font-size:13px;padding:10px 12px;border-radius:var(--radius);margin-bottom:12px;}
+#quoteSummary .quote-note{margin:0;}
+.quote-hint{font-size:13px;color:var(--muted);}
+.quote-status{font-size:12px;font-weight:700;padding:3px 8px;border-radius:var(--radius);background:var(--bg-alt);color:var(--body);}
+.quote-status-sent{background:#dce8fb;color:#1d4ed8;}
+.quote-status-accepted{background:#e3f3e6;color:#1e7d32;}
+.quote-status-lost{background:#f8e1df;color:#b3261e;}
+@media (max-width:900px){.quote-cols{grid-template-columns:minmax(0,1fr);}.quote-side{position:static;}}
+@media (max-width:640px){
+  .quotes-view{padding-left:18px;padding-right:18px;}
+  .quote-grid{grid-template-columns:minmax(0,1fr);}
+  .quote-private .quote-row{flex-wrap:wrap;}
+  .quote-private .quote-row>.quote-grow{flex:1 0 100%;}
+  .quote-private .quote-row select{flex:1;}
+  .toolbar .tabs{overflow-x:auto;max-width:100%;}
+  .toolbar .tab-btn{flex:none;}
+}
+
+/* The client's copy exists only on paper or in the PDF. */
+#quotePrint{display:none;}
+@media print{
+  @page{size:A4;margin:11mm 18mm;}
+  body{background:#fff;}
+  /* Only while the Quotes tab is open, so other tabs still print normally. With no
+     copy prepared this prints blank, never the editor and its partner split. */
+  body:has(#quotesView:not([hidden]))>*:not(#quotePrint){display:none!important;}
+  body:has(#quotesView:not([hidden])) #quotePrint{display:block;color:#111;font:10pt/1.35 var(--sans);}
+  #quotePrint header{position:static;background:none;display:flex;justify-content:space-between;font-size:13pt;border-bottom:2pt solid #111;padding:0 0 8pt;margin-bottom:10pt;}
+  #quotePrint header div:last-child{text-align:right;font-size:11pt;}
+  #quotePrint h2{font-size:12pt;margin:9pt 0 3pt;color:#111;break-after:avoid;}
+  #quotePrint p{margin:5pt 0;line-height:1.4;color:#111;}
+  #quotePrint .qp-facts{display:grid;grid-template-columns:1fr 1fr;gap:3pt 20pt;margin:0 0 8pt;}
+  #quotePrint .qp-facts div{display:grid;grid-template-columns:62pt 1fr;}
+  #quotePrint .qp-facts dt{font-weight:600;}
+  #quotePrint .qp-facts dd{margin:0;}
+  #quotePrint table{width:100%;border-collapse:collapse;}
+  #quotePrint td{padding:2pt 0;}
+  #quotePrint .qp-money td{padding:3pt 0;border-bottom:.5pt solid #bbb;}
+  #quotePrint .qp-money td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+  #quotePrint .qp-total td{font-weight:700;border-bottom:1.5pt solid #111;}
+  #quotePrint ul,#quotePrint ol{margin:0;padding-left:16pt;list-style-position:outside;}
+  #quotePrint ul{list-style-type:disc;}#quotePrint ol{list-style-type:decimal;}
+  #quotePrint li{margin:2pt 0;}
+  #quotePrint .qp-sign{display:grid;grid-template-columns:1fr 1fr;gap:28pt;margin-top:10pt;break-inside:avoid;}
+  #quotePrint .qp-sign i{display:block;height:24pt;border-bottom:1pt solid #111;margin-bottom:3pt;}
+  #quotePrint .qp-sign b,#quotePrint .qp-sign span{display:block;}
+}

@@ -9,6 +9,7 @@
 <link rel="icon" href="/assets/icons/icon-192.png">
 <link rel="stylesheet" href="/css/styles.css">
 <link rel="stylesheet" href="/admin/css/admin.css">
+<link rel="stylesheet" href="/admin/css/quotes.css">
 </head>
 <body>
 
@@ -29,6 +30,7 @@
     <div class="tabs" id="tabs" hidden>
       <button class="tab-btn" data-tab="inquiries">Inquiries</button>
       <button class="tab-btn active" data-tab="leads">Leads</button>
+      <button class="tab-btn" data-tab="quotes">Quotes</button>
       <button class="tab-btn" data-tab="projects">Projects</button>
       <button class="tab-btn" data-tab="tasks">Tasks</button>
       <button class="tab-btn" data-tab="notes">Meeting Notes</button>
@@ -49,6 +51,7 @@
   <div id="board" class="board"></div>
   <div id="projectsView" class="projects-view" hidden></div>
   <div id="notesView" class="notes-view" hidden></div>
+  <div id="quotesView" class="quotes-view" hidden></div>
 </main>
 
 <div id="loginOverlay" class="modal-overlay">
@@ -109,9 +112,12 @@
   </div>
 </div>
 
+<div id="quotePrint"></div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/admin/js/supabaseClient.js"></script>
 <script src="/admin/js/store.js"></script>
+<script src="/admin/js/quotes.js"></script>
 <script src="/admin/js/admin.js"></script>
 </body>
 </html>

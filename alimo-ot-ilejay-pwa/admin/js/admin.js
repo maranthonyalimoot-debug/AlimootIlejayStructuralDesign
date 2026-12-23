@@ -1,5 +1,5 @@
 // ---- Admin dashboard ----
-let activeTab = 'leads'; // 'leads' | 'tasks' | 'inquiries' | 'projects' | 'notes'
+let activeTab = 'leads'; // 'leads' | 'tasks' | 'inquiries' | 'projects' | 'notes' | 'quotes'
 let activeFilter = 'all';
 let editingId = null; // id currently being edited, or null when adding
 let leadsCache = [];
@@ -10,6 +10,7 @@ let notesCache = [];
 let selectedNoteId = null;
 let commentsCache = []; // comments for the currently-selected note only
 let realtimeChannel = null;
+let quotesChannel = null;
 
 const tabsEl = document.getElementById('tabs');
 const tabButtons = document.querySelectorAll('.tab-btn');
@@ -89,9 +90,11 @@ function rowsFor(tab) {
 }
 
 async function refreshData() {
+  const quotesLoaded = loadQuotes(); // handles its own errors
   [leadsCache, tasksCache, inquiriesCache, projectsCache, notesCache] = await Promise.all([
     Store.listLeads(), Store.listTasks(), Store.listInquiries(), Store.listProjects(), Store.listNotes(),
   ]);
+  await quotesLoaded;
 }
 
 function cacheFor(tab) {
@@ -123,7 +126,9 @@ function removeFromCache(tab, id) {
 function renderBoard() {
   // Projects aren't a kanban — they're a plain rows-and-columns table.
   // Notes aren't either — they're a Notion-style list + detail pane.
-  board.hidden = activeTab === 'projects' || activeTab === 'notes';
+  board.hidden = activeTab === 'projects' || activeTab === 'notes' || activeTab === 'quotes';
+  document.getElementById('quotesView').hidden = activeTab !== 'quotes';
+  filterSelect.parentElement.hidden = activeTab === 'quotes';
   projectsView.hidden = activeTab !== 'projects';
   notesView.hidden = activeTab !== 'notes';
   if (activeTab === 'projects') {
@@ -133,6 +138,12 @@ function renderBoard() {
   }
   if (activeTab === 'notes') {
     renderNotesView();
+    renderTaskSummary();
+    return;
+  }
+
+  if (activeTab === 'quotes') {
+    renderQuotes();
     renderTaskSummary();
     return;
   }
@@ -510,6 +521,7 @@ tabButtons.forEach(btn => {
     addBtn.hidden = activeTab === 'inquiries';
     addBtn.textContent = activeTab === 'leads' ? '+ Add lead'
       : activeTab === 'projects' ? '+ Add project'
+      : activeTab === 'quotes' ? '+ New quote'
       : activeTab === 'notes' ? '+ New note' : '+ Add task';
     renderBoard();
     if (activeTab === 'notes' && selectedNoteId) await loadComments(selectedNoteId);
@@ -630,7 +642,12 @@ function closeModal() {
   editingId = null;
 }
 
-addBtn.addEventListener('click', () => openModal(null));
+addBtn.addEventListener('click', () => {
+  if (activeTab !== 'quotes') return openModal(null);
+  if (quotesError) return;
+  if (quoteDirty && quoteDraft && !confirm('Leave without saving your changes?')) return;
+  openQuote(null);
+});
 modalCancelBtn.addEventListener('click', closeModal);
 modalOverlay.addEventListener('click', (e) => { if (e.target === modalOverlay) closeModal(); });
 
@@ -720,10 +737,18 @@ function onSignedOut() {
   showLoginForm('login');
   loginForm.reset();
   if (realtimeChannel) { sb.removeChannel(realtimeChannel); realtimeChannel = null; }
+  if (quotesChannel) { sb.removeChannel(quotesChannel); quotesChannel = null; }
 }
 
 function subscribeRealtime() {
   if (realtimeChannel) return;
+  // Own channel, and only once the table exists: a subscription to a missing
+  // table can fail the whole channel, which would stop live updates everywhere.
+  if (!quotesError) {
+    quotesChannel = sb.channel('admin-quotes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'quotes' }, async () => { await loadQuotes(); if (activeTab === 'quotes') renderQuotes(); })
+      .subscribe();
+  }
   realtimeChannel = sb.channel('admin-board')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'leads' }, async () => { await refreshData(); renderBoard(); })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, async () => { await refreshData(); renderBoard(); })
