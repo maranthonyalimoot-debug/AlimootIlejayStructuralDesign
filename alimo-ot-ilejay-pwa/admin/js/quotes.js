@@ -125,22 +125,56 @@ function nextQuoteNo(quotes, year) {
 }
 
 // Pull project facts back out of the notes that inquirySummary() wrote.
+function leadFact(lead, label) {
+  return (lead?.notes || '').match(new RegExp(`^${label}: (.+)$`, 'm'))?.[1].trim() || '';
+}
 function quoteFieldsFromLead(lead) {
-  const grab = (label) => (lead.notes || '').match(new RegExp(`^${label}: (.+)$`, 'm'))?.[1].trim() || '';
-  const storeys = grab('Storeys');
+  const storeys = leadFact(lead, 'Storeys');
   return {
     leadId: lead.id,
     clientName: lead.company || lead.name || '',
     attention: lead.company ? lead.name : '',
-    projectName: grab('Project'),
-    location: grab('Location'),
-    description: [grab('Structure'), storeys && `${storeys} storeys`].filter(Boolean).join(', '),
-    floorArea: parseFloat(grab('Floor area').replace(/,/g, '')) || '',
+    projectName: leadFact(lead, 'Project'),
+    location: leadFact(lead, 'Location'),
+    description: [leadFact(lead, 'Structure'), storeys && `${storeys} ${storeys === '1' ? 'storey' : 'storeys'}`].filter(Boolean).join(', '),
+    floorArea: parseFloat(leadFact(lead, 'Floor area').replace(/,/g, '')) || '',
   };
 }
 
+// Facts from the new lead replace what is there. Where it has none, a value
+// typed by hand stays, but one that came from the previous lead is cleared.
+function fillQuoteFromLead(quote, lead, previousLead) {
+  const before = previousLead ? quoteFieldsFromLead(previousLead) : {};
+  const out = { ...quote };
+  Object.entries(quoteFieldsFromLead(lead)).forEach(([k, v]) => {
+    if (v !== '') out[k] = v;
+    else if (before[k] && out[k] === before[k]) out[k] = '';
+  });
+  return out;
+}
+
+const isReviewRequest = (lead) => /review/i.test(leadFact(lead, 'Scope'));
+
+function projectFieldsFromLead(lead) {
+  const role = leadFact(lead, 'Role');
+  return {
+    description: { Architect: 'Architect', 'Developer / Owner': 'Owner', Engineer: 'Engineer' }[role] || 'Others',
+    serviceAvailed: isReviewRequest(lead) ? 'design_analysis_review' : 'design_analysis',
+  };
+}
+
+// Where a quote's new status should move its lead, or null to leave it alone.
+function leadStageForQuote(quote, lead, quotes) {
+  const others = quotes.filter(q => q.id !== quote.id && String(q.leadId) === String(lead.id));
+  let stage = null;
+  if (quote.status === 'accepted') stage = 'won';
+  else if (quote.status === 'sent' && lead.stage !== 'won') stage = 'proposal';
+  else if (quote.status === 'lost' && others.every(q => q.status === 'lost')) stage = 'lost';
+  return stage === lead.stage ? null : stage;
+}
+
 if (typeof module !== 'undefined') {
-  module.exports = { calcQuote, calcSplit, upgradeSplit, nextQuoteNo, quoteFieldsFromLead };
+  module.exports = { calcQuote, calcSplit, upgradeSplit, nextQuoteNo, quoteFieldsFromLead, fillQuoteFromLead, projectFieldsFromLead, leadStageForQuote };
 }
 
 // ---- Editor state ----
@@ -179,10 +213,18 @@ function blankQuote() {
   };
 }
 
-function openQuote(id) {
+const leadById = (id) => leadsCache.find(l => String(l.id) === String(id)) || null;
+const quoteStatusLabel = (id) => QUOTE_STATUSES.find(s => s.id === id)?.label || id;
+function quotesForLead(leadId) {
+  return quotesCache.filter(q => String(q.leadId) === String(leadId))
+    .sort((a, b) => a.quoteNo.localeCompare(b.quoteNo));
+}
+
+function openQuote(id, lead) {
   const saved = quotesCache.find(q => q.id === id);
   quoteDraft = saved ? upgradeSplit(JSON.parse(JSON.stringify(saved))) : blankQuote();
-  quoteDirty = false;
+  if (!saved && lead) quoteDraft = fillQuoteFromLead(quoteDraft, lead);
+  quoteDirty = !saved && !!lead;
   renderQuotes(true);
   window.scrollTo(0, 0);
 }
@@ -233,6 +275,15 @@ function renderQuoteList(view) {
   });
 }
 
+// What the client asked for on the website form, beside the quote being written.
+function leadRequestHtml(lead) {
+  const facts = [['Asked for', 'Scope'], ['Geotech', 'Geotech'], ['Drawings needed by', 'Drawings needed by']]
+    .map(([label, key]) => [label, leadFact(lead, key)]).filter(([, v]) => v);
+  if (!facts.length) return '';
+  return `<div class="quote-note">${facts.map(([l, v]) => `${l}: <b>${escapeHtml(v)}</b>`).join('<br>')}
+    ${isReviewRequest(lead) ? '<br>This is a review, so untick the scope items that don’t apply.' : ''}</div>`;
+}
+
 function renderQuoteEditor(view) {
   const q = quoteDraft;
   const text = (label, key, attrs = '') => `<label>${label}<input data-k="${key}" value="${escapeHtml(key.split('.').reduce((o, k) => o?.[k], q))}" ${attrs}></label>`;
@@ -253,6 +304,7 @@ function renderQuoteEditor(view) {
       <div class="quote-form">
         <section class="quote-panel"><h3>Client and project</h3>
           <label>Fill from a lead<select id="quoteLead"><option value="">Choose a lead</option>${leadsCache.map(l => `<option value="${escapeHtml(l.id)}" ${String(l.id) === String(q.leadId) ? 'selected' : ''}>${escapeHtml([l.name, l.company].filter(Boolean).join(', '))}</option>`).join('')}</select></label>
+          ${leadRequestHtml(leadById(q.leadId))}
           <div class="quote-grid">
             ${text('Client', 'clientName')}${text('Attention', 'attention')}
             ${text('Project', 'projectName')}${text('Location', 'location')}
@@ -303,11 +355,8 @@ function renderQuoteEditor(view) {
     if (btn) quoteActions[btn.dataset.act](btn);
   });
   view.querySelector('#quoteLead').addEventListener('change', (e) => {
-    const lead = leadsCache.find(l => String(l.id) === e.target.value);
-    if (!lead) { quoteDraft.leadId = null; return; }
-    const found = quoteFieldsFromLead(lead);
-    // Only overwrite with facts the lead actually has.
-    Object.entries(found).forEach(([k, v]) => { if (v !== '') quoteDraft[k] = v; });
+    const lead = leadById(e.target.value);
+    quoteDraft = lead ? fillQuoteFromLead(quoteDraft, lead, leadById(quoteDraft.leadId)) : { ...quoteDraft, leadId: null };
     quoteDirty = true;
     renderQuotes(true);
   });
@@ -374,6 +423,7 @@ async function saveQuoteDraft() {
   if (calcQuote(q).fee <= 0) throw new Error('the fee is ₱0. Check the area, rate and scope.');
   const problems = quoteProblems(q);
   if (problems.length) throw new Error(problems.join(' '));
+  const oldStatus = quotesCache.find(x => x.id === q.id)?.status;
   let saved;
   if (q.id) {
     saved = await Store.updateQuote(q.id, q);
@@ -394,6 +444,18 @@ async function saveQuoteDraft() {
   quoteDraft = JSON.parse(JSON.stringify(saved));
   quoteDirty = false;
   renderQuotes(true);
+  if (saved.status !== oldStatus) await moveLeadWithQuote(saved);
+}
+
+async function moveLeadWithQuote(quote) {
+  const lead = leadById(quote.leadId);
+  const stage = lead && leadStageForQuote(quote, lead, quotesCache);
+  if (!stage) return;
+  try {
+    upsertInCache('leads', await Store.moveLead(lead.id, stage));
+  } catch (err) {
+    alert(`The quote was saved, but its lead could not be moved: ${err.message || err}`);
+  }
 }
 
 const quoteActions = {
@@ -434,7 +496,7 @@ const quoteActions = {
     const project = await Store.createProject({
       projectId: q.quoteNo, projectName: q.projectName, clientName: q.clientName,
       principalOfRecord: q.split.who.sign, contractCost: c.fee, downpayment: c.payments[0]?.amount || 0,
-      printingDeliveryCost: n0(q.printing), description: 'Others',
+      printingDeliveryCost: n0(q.printing), ...projectFieldsFromLead(leadById(q.leadId)),
     });
     upsertInCache('projects', project);
     alert(`Project ${q.quoteNo} was added to the Projects tab.`);
