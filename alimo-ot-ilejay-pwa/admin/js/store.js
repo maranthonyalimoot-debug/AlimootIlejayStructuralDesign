@@ -151,6 +151,7 @@ function inquirySummary(inq) {
   if (inq.drawingsDate) lines.push(`Drawings needed by: ${inq.drawingsDate}`);
   if (inq.referrer) lines.push(`Referred by: ${inq.referrer}`);
   if (inq.notes) lines.push(`Notes: ${inq.notes}`);
+  if (inq.adminNotes) lines.push(`Internal notes: ${inq.adminNotes}`);
   return lines.join('\n');
 }
 
@@ -398,7 +399,12 @@ const Store = {
       source: inquiry.source || 'Website inquiry',
       notes: inquirySummary(inquiry),
     });
-    await this.updateInquiry(inquiry.id, { status: 'converted', convertedLeadId: lead.id });
+    try {
+      await this.updateInquiry(inquiry.id, { status: 'converted', adminNotes: inquiry.adminNotes, convertedLeadId: lead.id });
+    } catch (err) {
+      await this.deleteLead(lead.id).catch(() => {}); // so a retry doesn't leave two leads
+      throw err;
+    }
     return lead;
   },
 };

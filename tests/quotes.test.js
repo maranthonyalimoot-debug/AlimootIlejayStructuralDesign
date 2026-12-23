@@ -1,7 +1,7 @@
 // Run: node --test tests/quotes.test.js   (sample percentages only)
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { calcQuote, calcSplit, upgradeSplit, nextQuoteNo, quoteFieldsFromLead } = require('../alimo-ot-ilejay-pwa/admin/js/quotes.js');
+const { calcQuote, calcSplit, upgradeSplit, nextQuoteNo, quoteFieldsFromLead, fillQuoteFromLead, projectFieldsFromLead, leadStageForQuote } = require('../alimo-ot-ilejay-pwa/admin/js/quotes.js');
 const P = ['A', 'B'];
 const quote = (over = {}, split = {}) => ({
   floorArea: 100, rate: 100, minFee: 5000, scaleMinimum: true, printing: 0, directCosts: 0,
@@ -67,4 +67,23 @@ test('quote numbers count up per year', () => {
 test('project facts are read from a converted lead', () => {
   const f = quoteFieldsFromLead({ id: 1, name: 'Ana', company: 'Cruz Homes', notes: 'Project: House\nLocation: Iloilo\nStoreys: 2\nFloor area: 1,200 sq.m.' });
   assert.equal(f.floorArea, 1200); assert.equal(f.location, 'Iloilo'); assert.equal(f.attention, 'Ana');
+});
+test('switching leads never keeps the previous client\'s details', () => {
+  const a = { id: 'a', name: 'Ana', company: 'Cruz Homes', notes: 'Project: House\nLocation: Iloilo\nFloor area: 180 sq.m.' };
+  const b = { id: 'b', name: 'Ben', company: '', notes: '' };
+  const q = fillQuoteFromLead(fillQuoteFromLead({ description: 'Typed by hand' }, a), b, a);
+  assert.deepEqual([q.leadId, q.clientName, q.attention, q.projectName, q.location, q.floorArea], ['b', 'Ben', '', '', '', '']);
+  assert.equal(q.description, 'Typed by hand');
+});
+test('project role and service come from the inquiry', () => {
+  assert.deepEqual(projectFieldsFromLead({ notes: 'Role: Developer / Owner\nScope: Structural Design and Analysis Review (New Project)' }),
+    { description: 'Owner', serviceAvailed: 'design_analysis_review' });
+  assert.deepEqual(projectFieldsFromLead(null), { description: 'Others', serviceAvailed: 'design_analysis' });
+});
+test('a quote moves its lead forward, and only loses it when no other quote is open', () => {
+  const lead = { id: 'a', stage: 'new' };
+  const stage = (status, others = [], from = 'new') => leadStageForQuote({ id: 1, status }, { ...lead, stage: from }, others);
+  assert.equal(stage('draft'), null); assert.equal(stage('sent'), 'proposal'); assert.equal(stage('sent', [], 'won'), null);
+  assert.equal(stage('accepted'), 'won'); assert.equal(stage('lost'), 'lost');
+  assert.equal(stage('lost', [{ id: 2, leadId: 'a', status: 'sent' }]), null);
 });

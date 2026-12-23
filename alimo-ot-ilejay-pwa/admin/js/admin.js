@@ -32,6 +32,7 @@ const modalFields = document.getElementById('modalFields');
 const modalTitle = document.getElementById('modalTitle');
 const modalDeleteBtn = document.getElementById('modalDeleteBtn');
 const modalConvertBtn = document.getElementById('modalConvertBtn');
+const modalQuoteBtn = document.getElementById('modalQuoteBtn');
 const modalCancelBtn = document.getElementById('modalCancelBtn');
 
 function escapeHtml(str) {
@@ -424,6 +425,7 @@ function cardHtml(item) {
         <div class="card-meta">
           ${item.scope ? `<span class="chip">${escapeHtml(item.scope)}</span>` : ''}
           ${size ? `<span class="chip chip-muted">${size}</span>` : ''}
+          ${item.status === 'converted' && !leadForInquiry(item) ? '<span class="chip chip-danger">Not in Leads</span>' : ''}
         </div>
         ${item.notes ? `<div class="card-notes">${escapeHtml(item.notes)}</div>` : ''}
         <select class="move-select" data-id="${item.id}">${moveOptions}</select>
@@ -438,6 +440,7 @@ function cardHtml(item) {
         <div class="card-meta">
           <span class="chip">${escapeHtml(item.assignedTo)}</span>
           ${item.source ? `<span class="chip chip-muted">${escapeHtml(item.source)}</span>` : ''}
+          ${quotesForLead(item.id).map(q => `<span class="chip chip-muted">${escapeHtml(q.quoteNo)}, ${escapeHtml(quoteStatusLabel(q.status))}</span>`).join('')}
         </div>
         ${item.notes ? `<div class="card-notes">${escapeHtml(item.notes)}</div>` : ''}
         <select class="move-select" data-id="${item.id}">${moveOptions}</select>
@@ -455,9 +458,42 @@ function cardHtml(item) {
     </div>`;
 }
 
+// ---- Inquiry -> lead -> quote ----
+function leadForInquiry(inquiry) {
+  return leadsCache.find(l => l.id === inquiry.convertedLeadId) || null;
+}
+
+// The only way an inquiry becomes "converted", however it was triggered
+// (button, dropdown, drag or Save), so the status always comes with a lead.
+async function convertInquiry(inquiry) {
+  const lead = await Store.convertInquiryToLead(inquiry);
+  upsertInCache('leads', lead);
+  const converted = { ...inquiry, status: 'converted', convertedLeadId: lead.id };
+  upsertInCache('inquiries', converted);
+  return converted;
+}
+
+function offerQuote(inquiry) {
+  const lead = leadForInquiry(inquiry);
+  if (!lead || quotesError) return;
+  if (confirm(`"${lead.name}" was added to Leads. Create a quote now?`)) openQuoteForLead(lead);
+}
+
+// Opens the lead's latest quote, or starts one filled in from the lead.
+function openQuoteForLead(lead) {
+  if (quoteDirty && quoteDraft && !confirm('You have an unsaved quote open. Leave it without saving?')) return;
+  showTab('quotes');
+  const existing = quotesForLead(lead.id).pop();
+  openQuote(existing ? existing.id : null, lead);
+}
+
 function moveItem(tab, id, value) {
   if (tab === 'leads') return Store.moveLead(id, value);
-  if (tab === 'inquiries') return Store.moveInquiry(id, value);
+  if (tab === 'inquiries') {
+    const inquiry = inquiriesCache.find(r => r.id === id);
+    if (value === 'converted' && inquiry && !leadForInquiry(inquiry)) return convertInquiry(inquiry);
+    return Store.moveInquiry(id, value);
+  }
   return Store.moveTask(id, value);
 }
 
@@ -474,6 +510,7 @@ function attachCardHandlers() {
     sel.addEventListener('change', async () => {
       const tab = activeTab;
       try {
+        sel.disabled = true; // the board redraws when this finishes
         const updated = await moveItem(tab, sel.dataset.id, sel.value);
         upsertInCache(tab, updated);
       } catch (err) {
@@ -513,17 +550,21 @@ function attachColumnDnD() {
 }
 
 // ---- Tabs ----
+function showTab(tab) {
+  activeTab = tab;
+  tabButtons.forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  // Inquiries only ever arrive via the public form — there's no "add" for them.
+  addBtn.hidden = tab === 'inquiries';
+  addBtn.textContent = tab === 'leads' ? '+ Add lead'
+    : tab === 'projects' ? '+ Add project'
+    : tab === 'quotes' ? '+ New quote'
+    : tab === 'notes' ? '+ New note' : '+ Add task';
+  renderBoard();
+}
+
 tabButtons.forEach(btn => {
   btn.addEventListener('click', async () => {
-    activeTab = btn.dataset.tab;
-    tabButtons.forEach(b => b.classList.toggle('active', b === btn));
-    // Inquiries only ever arrive via the public form — there's no "add" for them.
-    addBtn.hidden = activeTab === 'inquiries';
-    addBtn.textContent = activeTab === 'leads' ? '+ Add lead'
-      : activeTab === 'projects' ? '+ Add project'
-      : activeTab === 'quotes' ? '+ New quote'
-      : activeTab === 'notes' ? '+ New note' : '+ Add task';
-    renderBoard();
+    showTab(btn.dataset.tab);
     if (activeTab === 'notes' && selectedNoteId) await loadComments(selectedNoteId);
   });
 });
@@ -632,7 +673,9 @@ function openModal(id) {
   // Inquiries are never hand-deleted (archive via status instead, so the
   // original submission stays on record) and only offer Convert-to-Lead.
   modalDeleteBtn.hidden = !editingId || activeTab === 'inquiries';
-  modalConvertBtn.hidden = !(activeTab === 'inquiries' && item && item.status !== 'converted');
+  modalConvertBtn.hidden = !(activeTab === 'inquiries' && item && !leadForInquiry(item));
+  modalQuoteBtn.hidden = !(activeTab === 'leads' && item && !quotesError);
+  if (item) modalQuoteBtn.textContent = quotesForLead(item.id).length ? 'Open quote' : 'Create quote';
   modalOverlay.hidden = false;
 }
 
@@ -658,8 +701,13 @@ modalForm.addEventListener('submit', async (e) => {
   const id = editingId;
   try {
     let saved;
+    let converting = false;
     if (tab === 'leads') saved = id ? await Store.updateLead(id, data) : await Store.createLead(data);
-    else if (tab === 'inquiries') saved = await Store.updateInquiry(id, data);
+    else if (tab === 'inquiries') {
+      const inquiry = inquiriesCache.find(r => r.id === id);
+      converting = data.status === 'converted' && inquiry.status !== 'converted' && !leadForInquiry(inquiry);
+      saved = converting ? await convertInquiry({ ...inquiry, ...data }) : await Store.updateInquiry(id, data);
+    }
     else if (tab === 'projects') saved = id ? await Store.updateProject(id, data) : await Store.createProject(data);
     else if (tab === 'notes') saved = await Store.createNote(data);
     else saved = id ? await Store.updateTask(id, data) : await Store.createTask(data);
@@ -667,6 +715,7 @@ modalForm.addEventListener('submit', async (e) => {
     if (tab === 'notes') { selectedNoteId = saved.id; commentsCache = []; }
     closeModal();
     renderBoard();
+    if (converting) offerQuote(saved);
   } catch (err) {
     // Leave the modal open so the user's input isn't lost and they can retry.
     alert(`Could not save: ${err.message || err}`);
@@ -694,15 +743,34 @@ modalConvertBtn.addEventListener('click', async () => {
   if (!editingId) return;
   const inquiry = inquiriesCache.find(r => r.id === editingId);
   if (!inquiry) return;
+  modalConvertBtn.disabled = true; // a double tap must not create two leads
   try {
-    const lead = await Store.convertInquiryToLead(inquiry);
-    upsertInCache('leads', lead);
-    upsertInCache('inquiries', { ...inquiry, status: 'converted', convertedLeadId: lead.id });
+    // Keep internal notes that were typed but not saved yet.
+    const converted = await convertInquiry({ ...inquiry, adminNotes: new FormData(modalForm).get('adminNotes') });
     closeModal();
     renderBoard();
-    alert(`Converted — "${lead.name}" was added to Leads.`);
+    offerQuote(converted);
   } catch (err) {
     alert(`Could not convert this inquiry: ${err.message || err}`);
+  } finally {
+    modalConvertBtn.disabled = false;
+  }
+});
+
+modalQuoteBtn.addEventListener('click', async () => {
+  if (!editingId || !modalForm.reportValidity()) return;
+  modalQuoteBtn.disabled = true;
+  try {
+    // Save first, so the quote starts from what is on screen.
+    const lead = await Store.updateLead(editingId, Object.fromEntries(new FormData(modalForm)));
+    if (!lead) throw new Error('this lead no longer exists.');
+    upsertInCache('leads', lead);
+    closeModal();
+    openQuoteForLead(lead);
+  } catch (err) {
+    alert(`Could not open a quote: ${err.message || err}`);
+  } finally {
+    modalQuoteBtn.disabled = false;
   }
 });
 
