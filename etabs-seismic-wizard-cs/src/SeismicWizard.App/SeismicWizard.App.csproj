@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Windows program: the wizard window (WinForms) and the live connection to ETABS.
+       All the checks are in SeismicWizard.Core; this project only shows them and talks to ETABS. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>SeismicWizard.App</RootNamespace>
+    <!-- The program file is called SeismicWizard.exe -->
+    <AssemblyName>SeismicWizard</AssemblyName>
+    <!-- Lets this Windows project also BUILD on Linux / macOS (for example on a build server).
+         It still only RUNS on Windows. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+
+    <!-- Where ETABSv1.dll (the ETABS API) is. It comes with ETABS, in its program folder.
+         Another ETABS version or folder? Change it here, or build with
+             dotnet build -p:EtabsApiFolder="D:\CSI\ETABS 23"                                  -->
+    <EtabsApiFolder Condition="'$(EtabsApiFolder)' == ''">C:\Program Files\Computers and Structures\ETABS 23</EtabsApiFolder>
+  </PropertyGroup>
+
+  <!-- Only when ETABSv1.dll is found: define HAS_ETABS_API, so EtabsModel.cs is compiled.
+       Without the dll (for example on a computer without ETABS) the program still builds, but can
+       only open tables exported to Excel (offline mode). -->
+  <PropertyGroup Condition="Exists('$(EtabsApiFolder)\ETABSv1.dll')">
+    <DefineConstants>$(DefineConstants);HAS_ETABS_API</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup Condition="Exists('$(EtabsApiFolder)\ETABSv1.dll')">
+    <!-- Private = true ("Copy Local"): ETABSv1.dll is copied next to SeismicWizard.exe.
+         Why: a .NET 8 program only finds a referenced dll in its own folder; with Private = false it
+         would stop with "Could not load file or assembly ETABSv1" on start-up. The dll is only the
+         API "client": the real work is done by the ETABS program that is open. Build against the
+         ETABSv1.dll of the ETABS version you use (after an ETABS update, build again).
+         EmbedInteropTypes = false: ETABSv1.dll is a normal .NET assembly, not a COM interop
+         library whose types could be embedded. -->
+    <Reference Include="ETABSv1">
+      <HintPath>$(EtabsApiFolder)\ETABSv1.dll</HintPath>
+      <Private>true</Private>
+      <EmbedInteropTypes>false</EmbedInteropTypes>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SeismicWizard.Core\SeismicWizard.Core.csproj" />
+  </ItemGroup>
+</Project>
