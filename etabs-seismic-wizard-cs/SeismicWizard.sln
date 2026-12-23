@@ -11,6 +11,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{9827D180
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SeismicWizard.Tests", "tests\SeismicWizard.Tests\SeismicWizard.Tests.csproj", "{37169F86-9B40-4789-902B-C6573CE7AB9A}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SeismicWizard.Cli", "src\SeismicWizard.Cli\SeismicWizard.Cli.csproj", "{FBEEF312-4CF2-4697-B24E-CA0D728F0EF3}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -28,9 +30,14 @@ Global
 		{37169F86-9B40-4789-902B-C6573CE7AB9A}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{37169F86-9B40-4789-902B-C6573CE7AB9A}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{37169F86-9B40-4789-902B-C6573CE7AB9A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FBEEF312-4CF2-4697-B24E-CA0D728F0EF3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FBEEF312-4CF2-4697-B24E-CA0D728F0EF3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FBEEF312-4CF2-4697-B24E-CA0D728F0EF3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FBEEF312-4CF2-4697-B24E-CA0D728F0EF3}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{FE77F6B0-1812-4B6B-A26A-6764184B50EC} = {BB776F0D-4C73-4460-A2DD-B83D007F44A6}
 		{37169F86-9B40-4789-902B-C6573CE7AB9A} = {9827D180-5740-467C-9D65-59C841162E67}
+		{FBEEF312-4CF2-4697-B24E-CA0D728F0EF3} = {BB776F0D-4C73-4460-A2DD-B83D007F44A6}
 	EndGlobalSection
 EndGlobal

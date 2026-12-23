@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Command-line runner: runs every step on tables exported from ETABS (no window, no ETABS).
+       How to run it: see the comment at the top of Program.cs. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>SeismicWizard.Cli</RootNamespace>
+    <AssemblyName>SeismicWizard.Cli</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SeismicWizard.Core\SeismicWizard.Core.csproj" />
+  </ItemGroup>
+</Project>
