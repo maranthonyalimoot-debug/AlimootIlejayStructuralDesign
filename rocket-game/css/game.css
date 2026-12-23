@@ -1,0 +1,61 @@
+@font-face { font-family: "Baloo 2"; src: url("../fonts/baloo-2.woff2") format("woff2"); font-weight: 400 800; font-display: swap; }
+:root { color-scheme: light; --ink: #23305e; --red: #f2452f; --sun: #ffd23f; --shelf: #ff9f43; --shelf-dark: #e07a1f; }
+* { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+body { background: #35b6f2; color: var(--ink); font: 700 20px/1.2 "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+button { font: inherit; border: 0; padding: 0; cursor: pointer; touch-action: none; color: inherit; }
+button:focus-visible { outline: 5px solid #fff; outline-offset: 3px; }
+canvas#scene { position: fixed; inset: 0; width: 100%; height: 100%; }
+
+#game { position: fixed; inset: 0; display: flex; flex-direction: column; pointer-events: none; }
+#stage { flex: 1; position: relative; }
+#game button { pointer-events: auto; }
+
+#caption { position: absolute; top: 14px; left: 76px; right: 76px; margin: 0; text-align: center; text-wrap: balance;
+  font-size: clamp(30px, 5vw, 42px); font-weight: 800; line-height: 1.05; color: #fff; paint-order: stroke; -webkit-text-stroke: 7px var(--ink); }
+#mute { position: absolute; top: 12px; right: 12px; width: 48px; height: 48px; border-radius: 50%; background: #fff; color: var(--ink); display: grid; place-items: center; }
+#mute svg { width: 28px; }
+#mute[aria-pressed=true] #slash, #mute[aria-pressed=false] #waves { display: none; }
+
+#launch, #play, #again { border-radius: 50%; background: var(--red); box-shadow: 0 9px 0 #b02515, inset 0 6px 0 #ff7a66; display: grid; place-items: center; }
+#launch:active, #play:active, #again:active { transform: translateY(6px); box-shadow: 0 3px 0 #b02515, inset 0 6px 0 #ff7a66; }
+#launch { position: absolute; right: 14px; bottom: 24px; width: clamp(92px, 25vw, 132px); aspect-ratio: 1; }
+#launch svg { width: 72%; }
+
+#shelf { flex: none; pointer-events: auto; display: grid; gap: 12px; padding: 14px 14px 18px; background: var(--shelf); border-top: 8px solid var(--shelf-dark); transition: transform .45s ease; }
+.row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; max-width: 620px; width: 100%; margin: 0 auto; }
+.part { height: clamp(86px, 13vh, 120px); border-radius: 24px; background: #fff6e3; box-shadow: 0 6px 0 var(--shelf-dark); position: relative; overflow: hidden; }
+.part:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--shelf-dark); }
+.part.on { background: var(--sun); }
+.part canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+#title { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 9vh 16px 8vh; }
+h1 { margin: 0; font-size: clamp(52px, 14vw, 104px); font-weight: 800; line-height: .95; text-align: center; color: #fff; paint-order: stroke; -webkit-text-stroke: 14px var(--ink); }
+#play { width: clamp(120px, 30vw, 160px); aspect-ratio: 1; }
+#play svg, #again svg { width: 62%; }
+#again { position: fixed; left: 50%; bottom: 7vh; margin-left: -66px; width: 132px; height: 132px; }
+
+/* Which controls show in each phase */
+body:not([data-phase=title]) #title, body:not([data-phase=done]) #again,
+body:not([data-phase=build]) #launch, body[data-phase=title] #caption, body[data-phase=title] #mute { display: none; }
+body:not([data-phase=build]) #shelf { position: absolute; left: 0; right: 0; bottom: 0; transform: translateY(110%); visibility: hidden; transition: transform .45s ease, visibility 0s .45s; }
+
+.hint { animation: hop .7s ease-in-out infinite alternate; }
+@keyframes hop { to { transform: translateY(-9px) scale(1.06); } }
+
+@media (orientation: landscape) and (max-height: 620px), (min-width: 900px) and (orientation: landscape) {
+  #game { flex-direction: row; }
+  #shelf { width: min(44vw, 460px); align-content: center; border-top: 0; border-left: 8px solid var(--shelf-dark); }
+  .part { height: clamp(86px, 24vh, 150px); }
+  #launch { width: clamp(88px, 13vw, 140px); }
+  body:not([data-phase=build]) #shelf { left: auto; top: 0; transform: translateX(110%); }
+}
+@media (orientation: landscape) and (max-height: 620px) {
+  #title { padding-top: 5vh; }
+  #play, #again { position: fixed; left: auto; right: 9vw; bottom: 12vh; margin: 0; width: 120px; height: 120px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hint { animation: none; outline: 6px solid #fff; }
+  #shelf { transition: none !important; }
+}
