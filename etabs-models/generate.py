@@ -1,0 +1,428 @@
+"""Writes the four sample ETABS text models (.e2k). Units kN, m, C.
+
+    python3 generate.py            # writes *.e2k beside this file
+
+Change grids, sizes, loads or site data in the model functions at the bottom.
+No shear walls: every model is a reinforced concrete special moment frame.
+"""
+import json, os, math
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+try:  # spectrum scale factors written by check.py
+    SCALE = json.load(open(os.path.join(HERE, 'spectrum-scale.json')))
+except FileNotFoundError:
+    SCALE = {}
+
+# ---- site and code assumptions (NSCP 2015) ----
+SITE = dict(Z=0.4, SOIL='SD', SOURCE='A', DIST=15, CA=0.44, CV=0.64, I=1, R=8.5, CT=0.03)
+WIND_KPH, EXPOSURE = 240, 'B'
+CHB = 3.0            # 150 mm CHB, plastered both faces, kPa of wall
+STAIR = (6.5, 4.8)   # kPa on plan: dead, live
+
+#            SDL  live  pattern
+USES = {
+    'RESIDENTIAL':  (2.8, 1.9, 'LLR'),
+    'HALLWAY':      (1.6, 4.8, 'LLNR'),
+    'BALCONY':      (1.6, 2.9, 'LLR'),
+    'RETAIL':       (2.6, 4.8, 'LLNR'),
+    'AMENITY DECK': (3.0, 4.8, 'LLNR'),
+    'ROOF DECK':    (2.0, 1.9, 'LROOF'),
+    'CANOPY':       (0.6, 1.0, 'LROOF'),
+    'MECH DECK':    (2.0, 4.8, 'LLNR'),
+}
+CONC = {4: ('4000Psi', 27580), 5: ('5000Psi', 34470)}
+BARS = [(10, 78.54), (12, 113.1), (16, 201.1), (20, 314.2), (25, 490.9), (28, 615.8), (32, 804.2)]
+
+
+class Model:
+    def __init__(s, name, title, gx, gy, stories):
+        s.name, s.title, s.gx, s.gy = name, title, gx, gy
+        s.stories = stories                 # bottom to top: (name, height)
+        s.pts, s.lines, s.areas = {}, {}, {}
+        s.la, s.aa, s.ll = [], [], {}
+        s.sections, s.slabs, s.diaphs = {}, {}, []
+
+    def H(s, st):                           # storey height above a floor, 0 at roof
+        names = [n for n, _ in s.stories]
+        i = names.index(st)
+        return s.stories[i + 1][1] if i + 1 < len(names) else 0
+
+    def pt(s, x, y):
+        return s.pts.setdefault((round(x, 4), round(y, 4)), str(len(s.pts) + 1))
+
+    def sec(s, kind, b, h, fc):
+        n = f'{kind}{fc}-{b}X{h}'
+        s.sections[n] = (kind, b / 1000, h / 1000, fc)
+        return n
+
+    def col(s, x, y, st, size, fc=4):
+        p = s.pt(x, y)
+        n = s.lines.setdefault(('C', p, p), f'C{sum(k[0] == "C" for k in s.lines) + 1}')
+        s.la.append((n, st, s.sec('C', *size, fc)))
+
+    def beam(s, x0, y0, x1, y1, st, size, kind='G', fc=4):
+        a, b = sorted([(x0, y0), (x1, y1)])
+        k = ('B', s.pt(*a), s.pt(*b))
+        n = s.lines.setdefault(k, f'B{sum(q[0] == "B" for q in s.lines) + 1}')
+        if not any(l[0] == n and l[1] == st for l in s.la):
+            s.la.append((n, st, s.sec(kind, *size, fc)))
+        return n
+
+    def wall(s, n, st, w, lc='SDL'):        # line load, kN/m; loads on one beam add up
+        s.ll[n, st, lc] = s.ll.get((n, st, lc), 0) + w
+
+    def slab(s, x0, y0, x1, y1, st, t, use, diaph='D1', fc=4):
+        c = tuple(s.pt(*p) for p in [(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
+        n = s.areas.setdefault(c, f'F{len(s.areas) + 1}')
+        prop = f'{t}S{fc}'
+        s.slabs[prop] = (t / 1000, fc)
+        if diaph not in s.diaphs:
+            s.diaphs.append(diaph)
+        s.aa.append((n, st, prop, diaph, use))
+
+    # ---- text output ----
+    def write(s):
+        o = []
+        w = o.append
+        sec = lambda t: w(f'\n$ {t}')
+        S = SITE
+        top = s.stories[-1][0]
+        w(f'$ File {s.name}.e2k')
+        sec('PROGRAM INFORMATION'); w('  PROGRAM  "ETABS"  VERSION "22.0.0"  ')
+        sec('CONTROLS')
+        w('  UNITS  "KN"  "M"  "C"  ')
+        w(f'  TITLE1  "{s.name}"  '); w(f'  TITLE2  "{s.title}"  ')
+        w('  PREFERENCE  MERGETOL 0.001'); w('  RLLF  METHOD "UBC97"  USEDEFAULTMIN "YES"  ')
+        sec('STORIES - IN SEQUENCE FROM TOP')
+        for n, h in reversed(s.stories): w(f'  STORY "{n}"  HEIGHT {h:g} ')
+        w('  STORY "BASE"  ELEV 0 ')
+        sec('GRIDS'); w('  GRIDSYSTEM "G1"  TYPE "CARTESIAN"  BUBBLESIZE 1.25 ')
+        for i, x in enumerate(s.gx): w(f'  GRID "G1"  LABEL "{chr(65 + i)}"  DIR "X"  COORD {x:g} VISIBLE "Yes"  BUBBLELOC "End"  ')
+        for i, y in enumerate(s.gy): w(f'  GRID "G1"  LABEL "{i + 1}"  DIR "Y"  COORD {y:g} VISIBLE "Yes"  BUBBLELOC "Start"  ')
+        sec('DIAPHRAGM NAMES')
+        for d in s.diaphs: w(f'  DIAPHRAGM "{d}"    TYPE RIGID')
+        sec('MATERIAL PROPERTIES')
+        for fc in sorted({v[3] for v in s.sections.values()} | {v[1] for v in s.slabs.values()}):
+            n, k = CONC[fc]
+            w(f'  MATERIAL  "{n}"    TYPE "Concrete"    WEIGHTPERVOLUME 24')
+            w(f'  MATERIAL  "{n}"    SYMTYPE "Isotropic"  E {4700 * math.sqrt(k / 1000) * 1000:.0f}  U 0.2  A 9.9E-06')
+            w(f'  MATERIAL  "{n}"    FC {k}')
+        w('  MATERIAL  "RebarGr60"    TYPE "Rebar"    GRADE "Grade 60"    WEIGHTPERVOLUME 76.97286')
+        w('  MATERIAL  "RebarGr60"    SYMTYPE "Uniaxial"  E 199948000  A 1.17E-05')
+        w('  MATERIAL  "RebarGr60"  FY 413680  FU 620520 FYE 455048  FUE 682572')
+        sec('REBAR DEFINITIONS')
+        for d, a in BARS: w(f'  REBARDEFINITION  "{d}d"  AREA  {a * 1e-6:.7g} DIA  {d / 1000:g} ')
+        sec('FRAME SECTIONS')
+        for n, (k, b, h, fc) in sorted(s.sections.items()):
+            w(f'  FRAMESECTION  "{n}"  MATERIAL "{CONC[fc][0]}"  SHAPE "Concrete Rectangular"  D {h:g} B {b:g} NOTIONALUSERVALUE 0.1 ')
+        sec('CONCRETE SECTIONS')
+        for n, (k, b, h, fc) in sorted(s.sections.items()):
+            head = f'  CONCRETESECTION  "{n}"  LONGBARMATERIAL "RebarGr60"  CONFINEBARMATERIAL "RebarGr60"  '
+            if k == 'C':
+                nb = max(3, round((h - 0.1) / 0.15) + 1)
+                w(head + f'TYPE "Column"  PATTERN "R-{nb}-{nb}"  TRANSREINF "TIES"  DESIGNCHECK "DESIGN"  COVER 0.04 '
+                  f'LONGBARAREA 0.0004909 CONFINEBARAREA 0.0001131 CONFINEBARSPACING 0.1 NUMCONFINEBARS3 {nb} NUMCONFINEBARS2 {nb} ')
+            else:
+                w(head + 'TYPE "Beam"  COVERTOP 0.065 COVERBOTTOM 0.065 ATI 0 ABI 0 ATJ 0 ABJ 0 ')
+        sec('SLAB PROPERTIES')
+        for n, (t, fc) in sorted(s.slabs.items()):
+            w(f'  SHELLPROP  "{n}"  PROPTYPE  "Slab"  MATERIAL "{CONC[fc][0]}"  MODELINGTYPE "ShellThin"  SLABTYPE "Slab"  SLABTHICKNESS {t:g} NOTIONALUSERVALUE 0.1 ')
+        sec('POINT COORDINATES')
+        for (x, y), n in s.pts.items(): w(f'  POINT "{n}"  {x:g} {y:g} ')
+        sec('LINE CONNECTIVITIES')
+        for (k, a, b), n in s.lines.items():
+            w(f'  LINE  "{n}"  {"COLUMN" if k == "C" else "BEAM"}  "{a}"  "{b}"  {int(k == "C")}')
+        sec('AREA CONNECTIVITIES')
+        for c, n in s.areas.items():
+            w(f'  AREA "{n}"  FLOOR  4  ' + '  '.join(f'"{p}"' for p in c) + '  0  0  0  0  ')
+        sec('GROUPS')
+        kinds = {'C': '01 COLUMNS', 'G': '02 GIRDERS', 'B': '03 BEAMS'}
+        for k, g in kinds.items():
+            m = [l for l in s.la if l[2][0] == k]
+            if m:
+                w(f'  GROUP "{g}"  ')
+                for n, st, _ in m: w(f'  GROUP "{g}"  LINE "{n}"  "{st}"  ')
+        sec('POINT ASSIGNS')
+        first = s.stories[0][0]
+        for (k, a, _), n in s.lines.items():
+            if k == 'C' and any(l[0] == n and l[1] == first for l in s.la):
+                w(f'  POINTASSIGN  "{a}"  "BASE"  RESTRAINT "UX UY UZ RX RY RZ"  ')
+        sec('LINE ASSIGNS')
+        for n, st, sc in s.la:
+            if sc[0] == 'C':
+                w(f'  LINEASSIGN  "{n}"  "{st}"  SECTION "{sc}"  PROPMODI22 0.7 PROPMODI33 0.7 CARDINALPT 5  MINNUMSTA 3 AUTOMESH "YES"  MESHATINTERSECTIONS "YES"  ')
+            else:
+                w(f'  LINEASSIGN  "{n}"  "{st}"  SECTION "{sc}"  PROPMODT 0.1 PROPMODI22 0.35 PROPMODI33 0.35 CARDINALPT 8  MAXSTASPC 0.5 AUTOMESH "YES"  MESHATINTERSECTIONS "YES"  ')
+        sec('AREA ASSIGNS')
+        for n, st, p, d, _ in s.aa:
+            w(f'  AREAASSIGN  "{n}"  "{st}"  SECTION "{p}"  PROPMODM11 0.1 PROPMODM22 0.1 PROPMODM12 0.1 DIAPH  "{d}"  OBJMESHTYPE "DEFAULT"  ADDRESTRAINT "No"  CARDINALPOINT "TOP"  TRANSFORMSTIFFNESSFOROFFSETS "No"  ')
+
+        winds = [(f'W{d}{c}', c[0], a, e1, e2) for d, a in (('X', 0), ('Y', 90))
+                 for c, e1, e2 in (('10', 0, 0), ('21', .15, 0), ('22', -.15, 0), ('30', 0, 0), ('41', .15, .15), ('42', -.15, -.15))]
+        eqs = [(f'EQ{d}{i}', d + e) for d in 'XY' for i, e in ((1, ''), (2, '+ECC'), (3, '-ECC'))]
+        drift = [(f'E{d}{e[0]}e_Drift', d + e) for d in 'XY' for e in ('+ECC', '-ECC')]   # uncapped period, NSCP drift force
+        sec('LOAD PATTERNS')
+        grav = [('DL', 'Dead', 1), ('SDL', 'Super Dead', 0), ('LLR', 'Reducible Live', 0), ('LLNR', 'Live', 0), ('LROOF', 'Live', 0)]
+        for n, t, sw in grav + [(e[0], 'Seismic', 0) for e in eqs] + [(e[0], 'Seismic (Drift)', 0) for e in drift] + [(q[0], 'Wind', 0) for q in winds]:
+            w(f'  LOADPATTERN "{n}"  TYPE  "{t}"  SELFWEIGHT  {sw}')
+        for n, d in eqs + drift:
+            w(f'  SEISMIC "{n}"  "UBC 97"    DIR "{d}"  {"ECC 0.05  " if "ECC" in d else "  "}TOPSTORY "{top}"    BOTTOMSTORY "BASE"   PERIODTYPE "PROGCALC"   '
+              f'CT {S["CT"]:g}  SOIL "{S["SOIL"]}"  Z {S["Z"]:g}  SOURCETYPE "{S["SOURCE"]}"    SOURCEDIST {S["DIST"]:g}  I {S["I"]:g}  R {S["R"]:g}')
+        for n, c, a, e1, e2 in winds:
+            w(f'  WIND "{n}"  "ASCE 7-10"  EXPOSUREFROM "DIAPHRAGMS"    USERCP "No"  TOPSTORY "{top}"  BOTTOMSTORY "BASE"  SPEED {WIND_KPH / 1.609344:.2f}  '
+              f'EXPOSURE "{EXPOSURE}"    KZT 1  GUSTFACTOR 0.85  KD 0.85  CASE {c}  E1 {e1:g}  E2 {e2:g}')
+            w(f'  WINDEXPOSURE "{n}"  "SET"  "1"  ANGLE {a} ')
+        sec('FRAME OBJECT LOADS')
+        for (n, st, lc), q in s.ll.items():
+            if q: w(f'  LINELOAD  "{n}"  "{st}"  TYPE "UNIFF"  DIR "GRAV"  LC "{lc}"  FVAL {q:.4g}')
+        sec('SHELL UNIFORM LOAD SETS')
+        for u in USES:
+            if any(a[4] == u for a in s.aa):
+                sd, l, lp = USES[u]
+                w(f'  SHELLUNIFORMLOADSET "{u}"  LOADPAT "SDL"  VALUE {sd}'); w(f'  SHELLUNIFORMLOADSET "{u}"  LOADPAT "{lp}"  VALUE {l}')
+        sec('SHELL OBJECT LOADS')
+        for n, st, _, _, u in s.aa: w(f'  AREALOAD  "{n}"  "{st}"  TYPE "UNIFLOADSET"  "{u}"  ')
+        sec('ANALYSIS OPTIONS')
+        w('  ACTIVEDOF "UX UY UZ RX RY RZ"  ')
+        w('  PDELTA  METHOD "ITERATIVE"  TOL 0.001')
+        for n, f in (('DL', 1.2), ('SDL', 1.2), ('LLR', .5), ('LLNR', 1)): w(f'  PDELTA  LOAD "{n}"  FACTOR {f}')
+        w('  AUTOMESHOPTIONS  MESHTYPE  "GENERAL"  FLOORMESHMAXSIZE  1.25 WALLMESHMAXSIZE  1.25 ')
+        sec('MASS SOURCE')
+        w('  MASSSOURCE  "MsSrc1"    INCLUDEELEMENTS "Yes"    INCLUDEADDEDMASS "No"    INCLUDELOADS "Yes"    INCLUDEMOVE "No"    INCLUDELATERALMASS "Yes"    INCLUDEVERTICALMASS "No"    LUMPATSTORIES "Yes"    ISDEFAULT "Yes"  ')
+        w('  MASSSOURCELOAD  "MsSrc1"  "SDL"  1 ')
+        sec('FUNCTIONS')
+        w(f'  FUNCTION "NSCP"  FUNCTYPE "SPECTRUM"  DAMPRATIO 0.05  SPECTYPE "UBC97"  CA {S["CA"]}  CV {S["CV"]}')
+        sec('LOAD CASES')
+        w('  LOADCASE "Modal"  TYPE  "Modal - Eigen"  INITCOND  "PRESET"  ')
+        for u in ('UX', 'UY', 'RZ'): w(f'  LOADCASE "Modal"  ACCEL  "{u}"  ')
+        w('  LOADCASE "Modal"  MAXMODES  24 MINMODES  1 EIGENSHIFTFREQ  0 EIGENCUTOFF  0 EIGENTOL  1E-09 '.replace('24', str(min(24, s.nmodes()))))
+        for n in [g[0] for g in grav] + [e[0] for e in eqs + drift] + [q[0] for q in winds]:
+            w(f'  LOADCASE "{n}"  TYPE  "Linear Static"  INITCOND  "PRESET"  '); w(f'  LOADCASE "{n}"  LOADPAT  "{n}"  SF  1 ')
+        for n, u in (('SPECX', 'U1'), ('SPECY', 'U2')):
+            sf = 9.81 * S['I'] / S['R'] * SCALE.get(s.name, {}).get(n, 1)
+            w(f'  LOADCASE "{n}"  TYPE  "Response Spectrum"  MODALCASE  "Modal"  ')
+            w(f'  LOADCASE "{n}"  ACCEL  "{u}"  FUNC  "NSCP"  SF  {sf:.4f} ')
+            w(f'  LOADCASE "{n}"  MODALDAMPTYPE  "Constant"  CONSTDAMP  0.05 '); w(f'  LOADCASE "{n}"  ECCENRATIOTYPICAL  0.05 ')
+        sec('LOAD COMBINATIONS')
+        for n, t, design in combos([q[0] for q in winds]):
+            w(f'  COMBO "{n}"  TYPE "Linear Add"  ')
+            if design: w(f'  COMBO "{n}"  DESIGN "Concrete"  COMBOTYPE "Strength"  ')
+            for c, f in t.items(): w(f'  COMBO "{n}"  LOADCASE "{c}"  SF {f:g} ')
+        sec('CONCRETE DESIGN PREFERENCES')
+        w('  CONCRETEPREFERENCE  CODE "ACI 318-14" THDESIGN "EVERYSTEP-ALL"    CONSIDERMINECCENTRICITY "YES"    DESIGNFORBCCR "YES"  ')
+        w('  CONCRETEPREFERENCE  IGNOREBENEFICIALPUINBEAMDESIGN "YES"  ')
+        w('  CONCRETEPREFERENCE  NUMINTERCURVES 24  NUMINTERPOINTS 11  PATTERNLLF 0.75  UFLIMIT 1')
+        w('  CONCRETEPREFERENCE  SDC "D"    OMEGA0 2  RHO 1  SDS 0.5  CONSIDERICC_ESR2017 "NO"  ')
+        w('  CONCRETEPREFERENCE  PHITENSIONCTRL 0.9  PHICOMPRESSIONCTRLTIED 0.65  PHICOMPRESSIONCTRLSPIRAL 0.75')
+        w('  CONCRETEPREFERENCE  PHISHEARTORSION 0.75  PHISHEARSEISMIC 0.6  PHISHEARJOINT 0.85')
+        sec('DIMENSION LINES'); w('  DIMLINE DEFAULTSYSTEM G1')
+        w('\n  END'); w('$ END OF MODEL FILE')
+        with open(os.path.join(HERE, s.name + '.e2k'), 'w', newline='') as f:
+            f.write('\r\n'.join(o) + '\r\n')
+        print(f'{s.name}: {len(s.stories)} storeys, {sum(l[2][0] == "C" for l in s.la)} columns, {sum(l[2][0] != "C" for l in s.la)} beams, {len(s.aa)} slabs')
+
+    def nmodes(s):
+        return 3 * len({(a[1], a[3]) for a in s.aa})
+
+
+def combos(winds):
+    """NSCP 2015 203.3 strength, 203.4 service, and drift. Ev = 0.5 Ca I D = 0.22 D, rho = 1."""
+    ev = 0.5 * SITE['CA'] * SITE['I']
+    D = lambda f: {'DL': round(f, 3), 'SDL': round(f, 3)}
+    f1 = {'LLR': .5, 'LLNR': 1}
+    out = [('U1', D(1.4), 1), ('U2', {**D(1.2), 'LLR': 1.6, 'LLNR': 1.6, 'LROOF': .5}, 1), ('U3', {**D(1.2), **f1, 'LROOF': 1.6}, 1)]
+    sg = lambda v: 'P' if v > 0 else 'N'
+    i = 0
+    for tag, base in (('A', {**D(1.2 + ev), **f1}), ('B', D(.9 - ev))):
+        i = 0
+        for main, orth in (('X', 'Y'), ('Y', 'X')):
+            for e in (2, 3):
+                for a in (1, -1):
+                    for b in (.3, -.3):
+                        i += 1
+                        out.append((f'E{tag}{i:02d}', {**base, f'EQ{main}{e}': a, f'EQ{orth}1': b}, 1))
+        for m, t in (('X', 'Y'), ('Y', 'X')): out.append((f'RS{tag}-{m}', {**base, f'SPEC{m}': 1, f'SPEC{t}': .3}, 1))
+    for q in winds:
+        for a in (1, -1):
+            out.append((f'WA-{q}{sg(a)}', {**D(1.2), **f1, 'LROOF': .5, q: a}, 1)); out.append((f'WB-{q}{sg(a)}', {**D(.9), q: a}, 1))
+    out += [('SVC-D', D(1), 0), ('SVC-DL', {**D(1), 'LLR': 1, 'LLNR': 1}, 0)]
+    for d in 'XY':
+        for a in (1, -1):
+            out.append((f'SVC-DE{d}{sg(a)}', {**D(1), f'EQ{d}1': round(a / 1.4, 4)}, 0))
+            out.append((f'SVC-DLE{d}{sg(a)}', {**D(1), 'LLR': .75, 'LLNR': .75, 'LROOF': .75, f'EQ{d}1': round(.75 * a / 1.4, 4)}, 0))
+            out.append((f'SVC-UP{d}{sg(a)}', {**D(.6), f'EQ{d}1': round(a / 1.4, 4)}, 0))
+        for e in '+-': out.append((f'DRIFT-{d}{e}', {f'E{d}{e}e_Drift': round(.7 * SITE['R'], 3)}, 0))   # inelastic drift 0.7 R ds
+    return out
+
+
+def cum(*spans):
+    r = [0]
+    for v in spans: r.append(round(r[-1] + v, 4))
+    return r
+
+
+def frame(m, st, gx, gy, girder, col, fc=4, skip=()):
+    """Columns on every grid point and girders on every grid line."""
+    for x in gx:
+        for y in gy: m.col(x, y, st, col(x, y) if callable(col) else col, fc)
+    gs = {}
+    for y in gy:
+        for a, b in zip(gx, gx[1:]): gs['X', a, y] = m.beam(a, y, b, y, st, girder)
+    for x in gx:
+        for a, b in zip(gy, gy[1:]):
+            if ('Y', x, a) not in skip: gs['Y', x, a] = m.beam(x, a, x, b, st, girder)
+    return gs
+
+
+def stair(m, st, beams, span):
+    for b in beams:
+        m.wall(b, st, STAIR[0] * span / 2); m.wall(b, st, STAIR[1] * span / 2, 'LLNR')
+
+
+# ---------------------------------------------------------------- models
+def res01():
+    gx, gy = cum(*[5] * 6), cum(4.5, 2.8, 4.2)
+    m = Model('RES-01', 'Three-storey townhouse row, six units', gx, gy, [('2F', 3.2), ('3F', 3.0), ('ROOF', 3.0)])
+    for st, _ in m.stories:
+        roof, H = st == 'ROOF', m.H(st)
+        g = frame(m, st, gx, gy, (250, 500), (400, 400))
+        wl = CHB * (H - .5) if H else CHB * 1.0
+        use = 'ROOF DECK' if roof else 'RESIDENTIAL'
+        for (d, a, b), n in g.items():
+            if d == 'Y' and (H or a in (gx[0], gx[-1])): m.wall(n, st, wl)      # party and end walls
+            if d == 'X' and b in (gy[0], gy[-1]): m.wall(n, st, wl)
+        for x in gx[:-1]:
+            for y0, y1 in ((gy[0], gy[1]), (gy[2], gy[3])): m.slab(x, y0, x + 5, y1, st, 125, use)
+            if roof:
+                m.slab(x, gy[1], x + 5, gy[2], st, 125, use)
+            else:                                                               # stair at the left of each unit
+                b = m.beam(x + 2.4, gy[1], x + 2.4, gy[2], st, (200, 350), 'B')
+                m.slab(x + 2.4, gy[1], x + 5, gy[2], st, 125, use)
+                stair(m, st, [g['Y', x, gy[1]], b], 2.4)
+        for x in gx: m.beam(x, -1.2, x, 0, st, (250, 400))                      # balcony / eave
+        for x in gx[:-1]:
+            e = m.beam(x, -1.2, x + 5, -1.2, st, (200, 400), 'B')
+            m.wall(e, st, 1.0)
+            m.slab(x, -1.2, x + 5, 0, st, 125, 'CANOPY' if roof else 'BALCONY')
+    return m
+
+
+def res02():
+    gx, gy = cum(*[6] * 7), cum(6, 3, 6)
+    m = Model('RES-02', 'Six-storey apartment building, double-loaded corridor', gx, gy,
+              [('2F', 3.5), ('3F', 3.0), ('4F', 3.0), ('5F', 3.0), ('6F', 3.0), ('ROOF', 3.0)])
+    for k, (st, _) in enumerate(m.stories):
+        roof, H = st == 'ROOF', m.H(st)
+        g = frame(m, st, gx, gy, G2 if k < 4 else (300, 550), C2a if k < 3 else C2b)
+        wl = CHB * (H - .6) if H else CHB
+        use = 'ROOF DECK' if roof else 'RESIDENTIAL'
+        for (d, a, b), n in g.items():
+            if not H:
+                if b in (gy[0], gy[-1]) and d == 'X' or d == 'Y' and a in (gx[0], gx[-1]): m.wall(n, st, wl)
+            elif d == 'X' or b != gy[1] or a in (gx[0], gx[-1]): m.wall(n, st, wl)   # demising, corridor, exterior
+        for i, x in enumerate(gx[:-1]):
+            m.slab(x, gy[1], x + 6, gy[2], st, 125, 'ROOF DECK' if roof else 'HALLWAY')
+            for y0, y1, back in ((gy[0], gy[1], 0), (gy[2], gy[3], 1)):
+                b = m.beam(x + 3, y0, x + 3, y1, st, (250, 450), 'B')
+                core = back and i in (0, 3, 6)                                  # stairs at both ends, lift at the middle
+                if core and not roof:
+                    if i == 3:
+                        m.wall(b, st, wl)
+                    else:
+                        stair(m, st, [g['Y', x, y0], b], 3)
+                    m.slab(x + 3, y0, x + 6, y1, st, 125, use)
+                else:
+                    u = 'MECH DECK' if roof and core else use
+                    m.slab(x, y0, x + 3, y1, st, 125, u); m.slab(x + 3, y0, x + 6, y1, st, 125, u)
+        if not roof:
+            for x in gx: m.beam(x, -1.2, x, 0, st, (300, 450))
+            for x in gx[:-1]:
+                m.wall(m.beam(x, -1.2, x + 6, -1.2, st, (200, 450), 'B'), st, 1.0)
+                m.slab(x, -1.2, x + 6, 0, st, 125, 'BALCONY')
+    return m
+
+
+def com01():
+    gx, gy = cum(*[8] * 6), cum(*[8] * 4)
+    m = Model('COM-01', 'Three-storey retail building with central atrium', gx, gy, [('2F', 4.5), ('3F', 4.2), ('ROOF', 4.2)])
+    for st, _ in m.stories:
+        roof, H = st == 'ROOF', m.H(st)
+        g = frame(m, st, gx, gy, G3, C3, skip=() if roof else {('Y', gx[3], gy[1])})
+        for (d, a, b), n in g.items():                                          # storefront 1.5 kPa, CHB at the back
+            if d == 'X' and b == gy[-1] or d == 'Y' and a in (gx[0], gx[-1]): m.wall(n, st, CHB * (H - .75) if H else CHB * 1.2)
+            if d == 'X' and b == gy[0]: m.wall(n, st, 1.5 * (H - .75) if H else CHB * 1.2)
+        for i, x in enumerate(gx[:-1]):
+            for j, y in enumerate(gy[:-1]):
+                if not roof and i in (2, 3) and j == 1:                         # atrium 16 x 8 m, roofed over
+                    continue
+                b = m.beam(x + 4, y, x + 4, y + 8, st, (300, 600), 'B')
+                use = 'ROOF DECK' if roof else 'RETAIL'
+                if not roof and j == 3 and i in (0, 5):                         # exit stairs
+                    if i == 0:
+                        stair(m, st, [g['Y', x, y], b], 4); m.slab(x + 4, y, x + 8, y + 8, st, 150, use)
+                    else:
+                        stair(m, st, [g['Y', x + 8, y], b], 4); m.slab(x, y, x + 4, y + 8, st, 150, use)
+                    continue
+                if roof and i in (0, 5) and j == 3: use = 'MECH DECK'
+                m.slab(x, y, x + 4, y + 8, st, 150, use); m.slab(x + 4, y, x + 8, y + 8, st, 150, use)
+        if st == '2F':                                                          # front canopy
+            for x in gx: m.beam(x, -2, x, 0, st, (300, 500))
+            for x in gx[:-1]:
+                m.beam(x, -2, x + 8, -2, st, (250, 500), 'B'); m.slab(x, -2, x + 8, 0, st, 125, 'CANOPY')
+    return m
+
+
+def mix01():
+    gx, gy = cum(*[8] * 8), cum(*[8] * 4)
+    m = Model('MIX-01', 'Mixed-use complex: two-storey retail podium with two residential towers', gx, gy,
+              [('2F', 4.5), ('3F', 4.2)] + [(f'{n}F', 3.2) for n in range(4, 8)] + [("ROOF", 3.2)])
+    towers = {'TA': gx[0:4], 'TB': gx[5:9]}
+    ty = gy[1:4]
+    under = lambda x, y: y in ty and any(x in t for t in towers.values())
+    for k, (st, _) in enumerate(m.stories):
+        roof, H = st == 'ROOF', m.H(st)
+        if k < 2:                                                               # podium
+            g = frame(m, st, gx, gy, G4P, lambda x, y: C4a if under(x, y) else C4p, 5)
+            for (d, a, b), n in g.items():
+                edge = d == 'X' and b in (gy[0], gy[-1]) or d == 'Y' and a in (gx[0], gx[-1])
+                if edge: m.wall(n, st, (1.5 if b == gy[0] and d == 'X' else CHB) * (H - .75) if k == 0 else CHB * 1.2)
+                if k == 1:                                                      # tower exterior walls start on the podium deck
+                    for t in towers.values():
+                        if d == 'X' and b in (ty[0], ty[-1]) and t[0] <= a < t[-1] or d == 'Y' and a in (t[0], t[-1]) and ty[0] <= b < ty[-1]:
+                            m.wall(n, st, CHB * (H - .75) - (CHB * 1.2 if edge else 0))
+            for i, x in enumerate(gx[:-1]):
+                for j, y in enumerate(gy[:-1]):
+                    b = m.beam(x + 4, y, x + 4, y + 8, st, (300, 600), 'B')
+                    intower = j in (1, 2) and i not in (3, 4)
+                    use = 'RETAIL' if k == 0 else 'RESIDENTIAL' if intower else 'AMENITY DECK'
+                    if j == 2 and i in (1, 6):                                  # stair and lift core of each tower
+                        stair(m, st, [g['Y', x, y], b], 4)
+                    else:
+                        m.slab(x, y, x + 4, y + 8, st, 150, use)
+                    m.slab(x + 4, y, x + 8, y + 8, st, 150, use)
+            continue
+        for dn, tx in towers.items():
+            g = frame(m, st, tx, ty, G4T, C4a if k < 4 else C4b, 5)
+            for (d, a, b), n in g.items():
+                if d == 'X' and b in (ty[0], ty[-1]) or d == 'Y' and a in (tx[0], tx[-1]): m.wall(n, st, CHB * (H - .75) if H else CHB)
+                elif H and d == 'X': m.wall(n, st, CHB * (H - .75))              # corridor wall on the centre line
+            for i, x in enumerate(tx[:-1]):
+                for j, y in enumerate(ty[:-1]):
+                    b = m.beam(x + 4, y, x + 4, y + 8, st, (300, 550), 'B')
+                    core = i == 1 and j == 1
+                    use = 'ROOF DECK' if roof else 'RESIDENTIAL'
+                    if core and not roof:
+                        stair(m, st, [g['Y', x, y], b], 4)
+                    else:
+                        m.slab(x, y, x + 4, y + 8, st, 150, 'MECH DECK' if core else use, dn)
+                    m.slab(x + 4, y, x + 8, y + 8, st, 150, 'MECH DECK' if core and roof else use, dn)
+    return m
+
+
+# ---- member sizes, mm (width, depth) ----
+G2, C2a, C2b = (350, 600), (600, 600), (550, 550)
+G3, C3 = (400, 750), (650, 650)
+G4P, G4T, C4a, C4b, C4p = (500, 750), (500, 750), (850, 850), (750, 750), (650, 650)
+
+if __name__ == '__main__':
+    for f in (res01, res02, com01, mix01): f().write()
