@@ -114,6 +114,7 @@ a{color:inherit;text-underline-offset:.2em}
 .strip-nav{display:flex;gap:10px;flex:none}
 
 /* About */
+.story{display:grid;gap:16px;font-size:18px;max-width:36em}
 .about{padding-block:clamp(72px,10vw,150px)}
 .team{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px clamp(24px,4vw,64px);margin-top:clamp(40px,5vw,72px)}
 .team article{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:24px;align-items:start}
