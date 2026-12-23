@@ -78,6 +78,22 @@ a{color:inherit;text-underline-offset:.2em}
 .principles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px clamp(24px,4vw,64px)}
 .principles p{margin-top:10px;color:#dfe4e1}
 
+/* Seismic */
+.seismic{padding-block:clamp(72px,10vw,150px)}
+.seismic .principles{margin-top:clamp(40px,5vw,72px)}
+.seismic .principles p{color:inherit}
+.checks{margin-top:clamp(48px,6vw,88px)}
+.checks ul{list-style:none;padding:0;margin:20px 0 48px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:32px clamp(16px,2.2vw,32px)}
+.checks svg{width:100%;background:var(--concrete);padding:12%;overflow:visible}
+.checks svg *{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
+.checks svg .hit{fill:var(--yellow)}
+.checks svg .solid{fill:var(--ink)}
+.checks svg .dash{stroke-dasharray:5 4}
+.checks svg .thick{stroke-width:7}
+.checks svg .hot{stroke:var(--yellow);paint-order:stroke}
+.checks h4{margin:14px 0 0;font-size:18px;line-height:1.25}
+.checks li p{margin-top:6px;font-size:15px;line-height:1.45}
+
 /* Services */
 .services{padding-block:clamp(72px,10vw,150px)}
 .service-list{margin-top:clamp(40px,5vw,72px)}
@@ -158,6 +174,7 @@ footer :focus-visible{outline-color:var(--yellow)}
   .actions{margin-top:20px}
   .split,.service-list>div,.principles{grid-template-columns:minmax(0,1fr)}
   .project-foot{flex-direction:column}
+  .checks ul{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:560px){
   .form-row,.team{grid-template-columns:minmax(0,1fr)}

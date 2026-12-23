@@ -80,7 +80,8 @@
         <div class="step-text">
           <h2>Shear walls also resist wind and earthquake.</h2>
           <p>Not every load points down. Besides carrying weight, the core bends like a cantilever, stiff enough
-            to keep the tower’s sway in check. The lean here is exaggerated so you can see it.</p>
+            to limit sway and ductile enough to yield without sudden failure. The lean here is
+            exaggerated so you can see it.</p>
         </div>
       </div>
       <div class="step" data-step="ground">
@@ -89,6 +90,95 @@
           <p>A mat spreads the load and piles take it deeper. When every force has
             somewhere to go, the building stands still.</p>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SEISMIC -->
+  <section class="seismic" id="seismic">
+    <div class="wrap">
+      <div class="split">
+        <h2>Detailed to bend, not break.</h2>
+        <p>In a strong earthquake a building survives by yielding in the right places without
+          losing its strength. That ductility comes from detailing, and from analysis that
+          matches how the building really behaves.</p>
+      </div>
+      <div class="principles">
+        <div>
+          <h3>Ductile detailing</h3>
+          <p>In special moment frames, columns are made stronger than the beams they meet, and closely
+            spaced hoops confine the concrete where hinges form. Special shear walls get
+            boundary elements where the code calls for them.</p>
+        </div>
+        <div>
+          <h3>The right analysis procedure</h3>
+          <p>Height, seismic zone, structural system, and regularity decide whether a static procedure
+            is allowed or a dynamic analysis is required. We settle that first.</p>
+        </div>
+        <div>
+          <h3>Every irregularity checked</h3>
+          <p>We check each building against all ten irregularity types in NSCP 2015, five vertical
+            and five in plan. Any we find carries through to the analysis and the detailing.</p>
+        </div>
+      </div>
+      <div class="checks">
+        <h3>Vertical irregularities</h3>
+        <ul>
+          <li>
+            <svg viewBox="0 0 120 96" aria-hidden="true"><rect x="30" y="58" width="60" height="32" class="hit"/><path d="M30 10V90M60 10V90M90 10V90M30 10H90M30 26H90M30 42H90M30 58H90"/><path d="M8 90h104"/></svg>
+            <h4>Soft storey</h4>
+            <p>Storey stiffness under 70% of the one above, or under 80% of the average of the three above</p>
+          </li>
+          <li>
+            <svg viewBox="0 0 120 96" aria-hidden="true"><rect x="30" y="30" width="60" height="20" class="hit"/><path d="M30 10V90M60 10V90M90 10V90M30 10H90M30 30H90M30 50H90M30 70H90"/><path d="M8 90h104"/></svg>
+            <h4>Mass</h4>
+            <p>One storey over 150% as heavy as the storey next to it</p>
+          </li>
+          <li>
+            <svg viewBox="0 0 120 96" aria-hidden="true"><rect x="12" y="50" width="96" height="40" class="hit"/><path d="M42 10V50M78 10V50M42 10H78M42 30H78"/><path d="M42 50V90M78 50V90M12 50V90M108 50V90M12 50H108M12 70H108"/><path d="M8 90h104"/></svg>
+            <h4>Vertical geometry</h4>
+            <p>Lateral system over 130% as wide as in the adjacent storey</p>
+          </li>
+          <li>
+            <svg viewBox="0 0 120 96" aria-hidden="true"><rect x="30" y="10" width="20" height="40" class="hit"/><rect x="70" y="50" width="20" height="40" class="hit"/><path d="M30 10V90M50 10V90M70 10V90M90 10V90M30 10H90M30 30H90M30 50H90M30 70H90"/><path d="M8 90h104"/></svg>
+            <h4>In-plane offset</h4>
+            <p>A wall or frame shifts sideways within its own plane as it goes down</p>
+          </li>
+          <li>
+            <svg viewBox="0 0 120 96" aria-hidden="true"><rect x="30" y="70" width="60" height="20" class="hit"/><path d="M30 10V70M60 10V70M90 10V70M30 10H90M30 30H90M30 50H90M30 70H90"/><path d="M30 70l7 10-7 10M60 70l7 10-7 10M90 70l7 10-7 10"/><path d="M8 90h104"/></svg>
+            <h4>Weak storey</h4>
+            <p>Storey strength under 80% of the storey above</p>
+          </li>
+        </ul>
+        <h3>Plan irregularities</h3>
+        <ul>
+          <li>
+            <svg viewBox="0 0 120 96" aria-hidden="true"><g transform="rotate(11 34 50)"><rect x="24" y="24" width="76" height="50" class="hit"/></g><path d="M24 24H100V74H24z" class="dash"/><rect x="24" y="36" width="8" height="26" class="solid"/></svg>
+            <h4>Torsion</h4>
+            <p>Drift at one end over 1.2 times the average, so the floor twists</p>
+          </li>
+          <li>
+            <svg viewBox="0 0 120 96" aria-hidden="true"><path d="M22 14H58V52H100V86H22z"/><circle class="hit" cx="58" cy="52" r="10"/><path d="M22 14H58V52H100V86H22z"/></svg>
+            <h4>Re-entrant corner</h4>
+            <p>Both wings project more than 15% of the plan dimension</p>
+          </li>
+          <li>
+            <svg viewBox="0 0 120 96" aria-hidden="true"><path d="M16 14H104V86H16z"/><rect x="32" y="24" width="56" height="52" class="hit"/><path d="M32 24L88 76M88 24L32 76"/></svg>
+            <h4>Diaphragm discontinuity</h4>
+            <p>Openings over 50% of the floor, or stiffness changing over 50% between storeys</p>
+          </li>
+          <li>
+            <svg viewBox="0 0 120 96" aria-hidden="true"><path d="M20 34L62 16L104 34L62 52zM20 34V52L62 70L104 52V34M62 52V70"/><path d="M20 34L62 52V70L20 52z" class="hit"/><path d="M46 68L88 50V72L46 90z" class="hit"/></svg>
+            <h4>Out-of-plane offset</h4>
+            <p>The lateral load path jumps to a different line of support</p>
+          </li>
+          <li>
+            <svg viewBox="0 0 120 96" aria-hidden="true"><path d="M18 86V14H104L74 86z"/><path d="M18 26V74" class="thick"/><path d="M99 26L79 74" class="thick hot"/></svg>
+            <h4>Nonparallel systems</h4>
+            <p>Walls or frames not parallel to the building’s main axes</p>
+          </li>
+        </ul>
+        <p class="fine">Criteria summarized from NSCP 2015 Section 208. The code’s full wording and exceptions govern.</p>
       </div>
     </div>
   </section>
