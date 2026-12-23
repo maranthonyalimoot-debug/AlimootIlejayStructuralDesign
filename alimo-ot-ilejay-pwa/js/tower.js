@@ -7,7 +7,7 @@ const stage = document.getElementById('stage');
 const canvas = document.getElementById('tower');
 const steps = [...document.querySelectorAll('[data-step]')];
 const still = matchMedia('(prefers-reduced-motion: reduce)');
-const GROUND = '#cdd1cc', HIGHLIGHT = new THREE.Color('#ffcf00');
+const GROUND = '#eef1f5', HIGHLIGHT = new THREE.Color('#f2b01e');
 
 const FLOORS = 20, STOREY = 3.2, TOP = FLOORS * STOREY, PODIUM = 3;
 const XS = [-12, -6, 0, 6, 12], ZS = [-9, -3, 3, 9];
@@ -19,7 +19,7 @@ const VIEWS = {
   slabs:   { show: { ...ALL, crown: 0 }, hi: ['slabs'], cam: [52, 24, 165, 31] },
   beams:   { show: { ...ALL, crown: 0, slabs: 0 }, hi: ['beams'], cam: [30, 20, 160, 31] },
   columns: { show: { ...ALL, crown: 0, slabs: 0, beams: 0 }, hi: ['columns', 'walls'], cam: [22, 12, 165, 31] },
-  lateral: { show: { ...ALL, crown: 0, slabs: 0 }, hi: ['beams', 'columns', 'walls'], cam: [34, 10, 165, 31], lean: 7 },
+  lateral: { show: { ...ALL, crown: 0, slabs: 0 }, hi: ['walls'], cam: [34, 10, 165, 31], lean: 7 },
   ground:  { show: ALL, hi: ['mat', 'piles'], cam: [40, 5, 200, 20], ground: 0 },
 };
 
@@ -134,17 +134,17 @@ function start() {
   const diag = Math.hypot(6, CH), a = Math.atan2(6, CH);
   for (const z of [-9, 9]) [-12, -6, 6, 12].forEach((x) => crown.push([x, TOP, z, 0.22, diag, 0.22, 0.7, [0, x < 0 ? -a : a]]));
 
-  member('piles', '#8b938e', piles);
-  member('mat', '#a3aaa5', [[0, -2.6, 3, 41, 2.5, 29, 0]]);
-  member('columns', '#a9b0ab', columns);
-  member('walls', '#7b8580', walls);
-  member('beams', '#bcc2bd', beams, 7);
-  member('slabs', '#eef0ec', slabs, 9);
-  member('crown', '#26302d', crown);
+  member('piles', '#97a1a8', piles);
+  member('mat', '#b3bcc2', [[0, -2.6, 3, 41, 2.5, 29, 0]]);
+  member('columns', '#dde2e5', columns);
+  member('walls', '#b3bdc3', walls);
+  member('beams', '#eceff1', beams, 7);
+  member('slabs', '#ffffff', slabs, 9);
+  member('crown', '#f2b01e', crown);
 
   // Wind arrows for the wind and earthquake chapter: longer with height, as wind pressure is.
   const arrows = new THREE.Group();
-  const ink = new THREE.MeshBasicMaterial({ color: '#1d2422', transparent: true, opacity: 0 });
+  const ink = new THREE.MeshBasicMaterial({ color: '#0e2347', transparent: true, opacity: 0 });
   for (let i = 0; i < 6; i++) {
     const len = 5 + i * 1.6, y = 14 + i * 9.6;
     const shaft = new THREE.Mesh(new THREE.BoxGeometry(len, 0.45, 0.45), ink);
