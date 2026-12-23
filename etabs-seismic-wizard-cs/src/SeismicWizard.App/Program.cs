@@ -32,6 +32,7 @@ public static class Program
         Application.SetCompatibleTextRenderingDefault(false);
         Application.SetHighDpiMode(HighDpiMode.SystemAware);
         CatchUnexpectedErrors();
+        NumberFormat.UseInvariant();          // 0.025, never "0,025" on a PC with other regional settings
 
         string? offlinePath = ReadOfflinePath(args);
         if (offlinePath == null && args.Length > 0)
