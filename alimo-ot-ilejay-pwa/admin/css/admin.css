@@ -18,7 +18,7 @@ body{background:var(--bg-alt);}
   font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;
 }
 .admin-back:hover{color:var(--copper);}
-.admin-title{font-size:16px;font-weight:800;color:var(--ink);margin-right:auto;}
+.admin-title{display:flex;align-items:center;gap:12px;font-size:16px;font-weight:800;color:var(--ink);margin-right:auto;}
 .admin-title span{color:var(--copper);}
 
 .tabs{display:flex;gap:4px;background:var(--bg-alt);padding:4px;border-radius:var(--radius);}

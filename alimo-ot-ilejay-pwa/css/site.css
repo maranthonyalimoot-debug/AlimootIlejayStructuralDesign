@@ -29,8 +29,8 @@ a{color:inherit;text-underline-offset:.2em}
 
 /* Header */
 .site-header{position:fixed;inset:0 0 auto;z-index:20;height:var(--head);padding-inline:var(--gutter);display:flex;align-items:center;justify-content:space-between;gap:24px;background:rgb(205 209 204/.99)} /* not fully opaque: Chromium clips the canvas under an opaque fixed bar */
-.logo{text-decoration:none;font-size:16px;white-space:nowrap}
-.logo strong{font-size:23px;font-weight:800;font-stretch:125%;letter-spacing:-.03em;margin-right:6px}
+.logo{flex:0 1 auto}
+.logo img{height:auto;aspect-ratio:602.5/102}
 .site-header nav{display:flex;align-items:center;gap:clamp(18px,2.6vw,38px)}
 .site-header nav a{text-decoration:none;font-weight:600;font-size:16px;padding:10px 0}
 .site-header nav a:hover{text-decoration:underline;text-decoration-thickness:2px}
@@ -153,6 +153,7 @@ address{font-style:normal;margin-top:28px;font-size:18px;font-weight:600;line-he
 
 footer{background:var(--ink);color:#fff;padding-block:30px;font-size:15px}
 footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 24px}
+.footer-logo{flex:none;margin:6px calc(100% - 295px) 18px 0}
 footer :focus-visible{outline-color:var(--yellow)}
 
 @media(max-width:1000px){
@@ -179,7 +180,6 @@ footer :focus-visible{outline-color:var(--yellow)}
 }
 @media(max-width:560px){
   .form-row,.team{grid-template-columns:minmax(0,1fr)}
-  .logo{font-size:14px}
   .btn{padding-inline:18px}
 }
 @media(max-width:560px){

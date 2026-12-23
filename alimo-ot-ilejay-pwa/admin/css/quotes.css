@@ -64,7 +64,8 @@
      copy prepared this prints blank, never the editor and its partner split. */
   body:has(#quotesView:not([hidden]))>*:not(#quotePrint){display:none!important;}
   body:has(#quotesView:not([hidden])) #quotePrint{display:block;color:#111;font:10pt/1.35 var(--sans);}
-  #quotePrint header{position:static;background:none;display:flex;justify-content:space-between;font-size:13pt;border-bottom:2pt solid #111;padding:0 0 8pt;margin-bottom:10pt;}
+  #quotePrint header{position:static;background:none;display:flex;align-items:center;justify-content:space-between;font-size:13pt;border-bottom:2pt solid #111;padding:0 0 8pt;margin-bottom:10pt;}
+  #quotePrint header img{width:62mm;height:auto;}
   #quotePrint header div:last-child{text-align:right;font-size:11pt;}
   #quotePrint h2{font-size:12pt;margin:9pt 0 3pt;color:#111;break-after:avoid;}
   #quotePrint p{margin:5pt 0;line-height:1.4;color:#111;}
