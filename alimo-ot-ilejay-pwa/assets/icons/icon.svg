@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- An S built from three floor slabs and two columns, with short hooks so it does not read as a 5 -->
+  <rect width="512" height="512" fill="#ffcf00"/>
+  <path fill="#1d2422" d="M104 80h304v108h-72v-44H176v80h232v208H104V324h72v44h160v-80H104z"/>
+</svg>
