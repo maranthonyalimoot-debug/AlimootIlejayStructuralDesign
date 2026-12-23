@@ -463,7 +463,7 @@ const quoteActions = {
   save: (btn) => runQuoteAction(btn, saveQuoteDraft),
   print: (btn) => runQuoteAction(btn, async () => {
     if (!quoteDraft.id || quoteDirty) await saveQuoteDraft(); // the printed copy always matches the record
-    printQuote(quoteDraft);
+    await printQuote(quoteDraft);
   }),
   defaults: (btn) => {
     if (!confirm('Use these rates and shares for new quotes? Existing quotes stay as they are.')) return;
@@ -511,7 +511,7 @@ function quotePrintHtml(q) {
   const row = (k, v) => v ? `<div><dt>${k}</dt><dd>${e(v)}</dd></div>` : '';
   const signed = q.scope.find(s => s.id === 'signing')?.on;
   return `
-    <header><div><b>Statika</b> Engineering Services</div><div>Quotation<br><b>${e(q.quoteNo)}</b></div></header>
+    <header><img src="/assets/brand/statika-logo.svg" alt="Statika Engineering Services"><div>Quotation<br><b>${e(q.quoteNo)}</b></div></header>
     <dl class="qp-facts">
       ${row('Date', formatDate(q.quoteDate))}${row('Client', q.clientName)}${row('Attention', q.attention)}
       ${row('Project', q.projectName)}${row('Location', q.location)}${row('Building', q.description)}
@@ -544,9 +544,10 @@ function clearQuotePrint() {
   document.getElementById('quotePrint').innerHTML = '';
 }
 
-function printQuote(q) {
+async function printQuote(q) {
   const el = document.getElementById('quotePrint');
   el.innerHTML = quotePrintHtml(q);
+  await el.querySelector('img').decode().catch(() => {}); // or the PDF can come out without the logo
   const title = document.title;
   document.title = `${q.quoteNo} ${q.projectName}`; // becomes the PDF's file name
   window.addEventListener('afterprint', () => { document.title = title; }, { once: true });

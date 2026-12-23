@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- An S built from three floor slabs and two columns, with short hooks so it does not read as a 5 -->
-  <rect width="512" height="512" fill="#ffcf00"/>
-  <path fill="#1d2422" d="M104 80h304v108h-72v-44H176v80h232v208H104V324h72v44h160v-80H104z"/>
+  <!-- One braced frame that contains every letter of STATIKA -->
+  <rect width="512" height="512" fill="#1d2422"/>
+  <path fill="#fff" transform="translate(80 56) scale(4)" d="M0 0H88V100H0ZM72.45 55H49V82.05L72.45 55ZM10 62.95V90H33.45ZM54.55 90H78V62.95L54.55 90ZM39 55H15.55L39 82.05ZM78 10H54.55L78 37.05ZM15.55 45H39V17.95ZM49 17.95V45H72.45ZM33.45 10H10V37.05Z"/>
 </svg>
