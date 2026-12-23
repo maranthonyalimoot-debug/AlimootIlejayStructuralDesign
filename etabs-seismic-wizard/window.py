@@ -20,6 +20,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 import settings
+import step_00_preflight
 import wizard_runner
 from log_file import log
 from wizard_runner import STATUS_ICONS, format_value
@@ -59,6 +60,8 @@ class WizardWindow:
         self.detail_tabs = []                      # frames of the detail-table tabs now shown
         self.inputs_dialog = None                  # the Inputs window, while it is open
         self.input_fields = {}                     # input name -> tkinter variable (Inputs window)
+        self.loads_dialog = None                   # the Choose loads window, while it is open
+        self.load_fields = {}                      # choice key -> tkinter variable (Choose loads window)
         self.root = tk.Tk()
         self.root.title("ETABS Helper for NSCP 2015 – Seismic")
         self.root.geometry("1300x780")
@@ -79,6 +82,7 @@ class WizardWindow:
         model_name = getattr(self.session["model"], "name", "model")
         ttk.Label(top_bar, text=f"Model:  {model_name}", font=("Segoe UI", 11, "bold")).pack(side="left")
         ttk.Button(top_bar, text="Inputs...", command=self.open_inputs_dialog).pack(side="right")
+        ttk.Button(top_bar, text="Choose loads...", command=self.open_loads_dialog).pack(side="right", padx=6)
 
     def _build_bottom_bar(self):
         status_bar = ttk.Label(self.root, textvariable=self.status_text, relief="sunken", padding=3)
@@ -462,6 +466,71 @@ class WizardWindow:
             "structural_system": fields["structural_system"].get().strip(),
             "ground_floor_area_m2": ground_floor_area_m2,
         }
+
+
+    # ========================================================================= Choose loads dialog
+    def open_loads_dialog(self):
+        """
+        A window with one drop-down per load item (seismic patterns, RS cases, scaled RS combos).
+        The lists come from the model (step 0 reads them); each starts at what is used now.
+        OK saves your picks in user_inputs["load_selection"] and re-runs from step 0.
+        """
+        shared = self.session["shared"]
+        if "load_options" not in shared:
+            messagebox.showinfo("Choose loads", "Run step 0 (Preflight) first, so the wizard can read "
+                                "the load patterns, cases and combinations from the model.")
+            return
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Choose loads")
+        dialog.transient(self.root)
+        dialog.grab_set()
+        self.loads_dialog = dialog
+        self.load_fields = {}
+        row_number = 0
+        for choice in step_00_preflight.LOAD_CHOICES:
+            self.load_fields[choice["key"]] = self._load_choice_row(dialog, row_number, choice, shared)
+            row_number = row_number + 1
+        buttons = ttk.Frame(dialog, padding=8)
+        buttons.grid(row=row_number, column=0, columnspan=2, sticky="e")
+        ttk.Button(buttons, text="OK - re-check", command=self.on_save_loads).pack(side="right", padx=3)
+        ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="right", padx=3)
+
+    def _load_choice_row(self, dialog, row_number, choice, shared):
+        """One label + drop-down. Returns the tkinter variable that holds the picked name."""
+        options = [step_00_preflight.NONE_CHOICE] + list(shared["load_options"][choice["options"]])
+        variable = tk.StringVar(value=_current_load_choice(shared, choice["key"]))
+        ttk.Label(dialog, text=choice["label"]).grid(row=row_number, column=0, sticky="w", padx=8, pady=4)
+        drop_down = ttk.Combobox(dialog, textvariable=variable, values=options, width=34, state="readonly")
+        drop_down.grid(row=row_number, column=1, sticky="w", padx=8, pady=4)
+        return variable
+
+    def on_save_loads(self):
+        """The OK button of the Choose loads window: save the picks and re-check from step 0."""
+        load_selection = {}
+        for key, variable in self.load_fields.items():
+            load_selection[key] = variable.get()
+        self.session["shared"]["user_inputs"]["load_selection"] = load_selection
+        log(f"Loads chosen: {load_selection}")
+        self.loads_dialog.destroy()
+        self.current_index = 0
+        self._busy("Reading ETABS… re-checking with your chosen loads")
+        last_run = wizard_runner.recheck_from(self.session, 0)
+        self._ready(f"Loads saved. Re-check done, ran up to step {last_run}.")
+        self.refresh()
+
+
+def _current_load_choice(shared, choice_key):
+    """
+    What one "Choose loads" drop-down starts at: the name step 0 is using now, else your last pick,
+    else "(none)". choice_key is e.g. "pattern_design_x", "rs_y" or "combo_drift_x".
+    """
+    shared_key_for = {"pattern": "patterns", "rs": "rs_cases", "combo": "scaled_combos"}
+    prefix, item = choice_key.split("_", 1)                # "combo_drift_x" -> "combo", "drift_x"
+    name_in_use = shared.get(shared_key_for[prefix], {}).get(item, "")
+    if name_in_use:
+        return name_in_use
+    last_pick = (shared["user_inputs"].get("load_selection") or {}).get(choice_key)
+    return last_pick or step_00_preflight.NONE_CHOICE
 
 
 def _number_or_none(text):

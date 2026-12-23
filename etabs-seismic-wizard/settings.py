@@ -79,6 +79,10 @@ DEFAULT_USER_INPUTS = {
 
     # Ground floor area A_B used in the redundancy factor ρ (step 9), m². None = not entered.
     "ground_floor_area_m2": None,
+
+    # Loads you picked in the "Choose loads..." window, e.g. {"pattern_design_x": "EQX"}.
+    # Empty = the wizard guesses everything. See step_00_preflight.LOAD_CHOICES for the keys.
+    "load_selection": {},
 }
 
 # ----------------------------------------------------------------------------- checks

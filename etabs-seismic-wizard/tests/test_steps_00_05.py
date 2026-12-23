@@ -205,10 +205,35 @@ def test_preflight_uses_load_type_not_the_name():
                                   "drift_x": "QX_D", "drift_y": "QY_D"}
 
 
-def test_preflight_notes_combos_with_scaled_in_the_name():
-    shared, results = run_steps(FakeModel(make_tables(), combos=["_SCALED_SPEC_X"]), 1)
-    assert shared["scaled_combos"]["design_x"] == ""
-    assert any("_SCALED_SPEC_X" in text for text in message_texts(results[0], "NOTE"))
+def test_preflight_guesses_scaled_combos_from_the_name():
+    combos = ["_SCALED_SPECXY", "_SCALED_SPECX_DRIFT", "_SCALED_SPECY_DRIFT"]
+    shared, results = run_steps(FakeModel(make_tables(), combos=combos), 1)
+    assert shared["scaled_combos"] == {"design_x": "_SCALED_SPECXY", "design_y": "_SCALED_SPECXY",
+                                       "drift_x": "_SCALED_SPECX_DRIFT", "drift_y": "_SCALED_SPECY_DRIFT"}
+    assert shared["load_options"]["combos"] == combos
+
+
+def test_preflight_uses_what_you_chose():
+    # "Choose loads..." picks win over the wizard's guesses; "(none)" means "not used".
+    combos = ["MY_DESIGN_COMBO", "_SCALED_SPECX_DRIFT"]
+    model = FakeModel(make_tables(), combos=combos)
+    user_inputs = wizard_runner.default_user_inputs()
+    user_inputs["load_selection"] = {"combo_design_x": "my_design_combo",     # case does not matter
+                                     "combo_drift_x": "(none)"}
+    session = wizard_runner.new_session(model, user_inputs, steps=[step_00_preflight])
+    result = wizard_runner.run_step(session, 0)
+    shared = session["shared"]
+    assert shared["scaled_combos"]["design_x"] == "MY_DESIGN_COMBO"
+    assert shared["scaled_combos"]["drift_x"] == ""
+    assert ["Scaled RS combo (design_x)", "MY_DESIGN_COMBO", "selected by you"] in result.tables[0]["rows"]
+
+
+def test_preflight_warns_when_your_choice_is_gone():
+    user_inputs = wizard_runner.default_user_inputs()
+    user_inputs["load_selection"] = {"rs_x": "OLD_SPEC"}
+    session = wizard_runner.new_session(FakeModel(make_tables()), user_inputs, steps=[step_00_preflight])
+    result = wizard_runner.run_step(session, 0)
+    assert any("OLD_SPEC" in message["text"] for message in result.messages if message["status"] == "WARN")
 
 
 def test_preflight_blocks_when_not_analysed():

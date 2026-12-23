@@ -50,6 +50,8 @@ are stored as ETABS writes them; compare them with etabs_tables.same_name (not c
                            variants = the "EX(1/3)", "EX(2/3)", "EX(3/3)" rows (they hold the
                            real Na, Nv, Period Used, Weight Used, Base Shear)
     "eccentricity_steps"   dict pattern name -> {1: "no e", 2: "+e", 3: "-e"} (Step Number -> label)
+    "load_options"         dict {"patterns", "rs_cases", "combos"} -> lists of ETABS names, used to fill
+                           the drop-downs of the "Choose loads..." window (window.py)
                            read it with etabs_tables.eccentricity_label(shared, pattern, step_number)
 
     step 1 mass source

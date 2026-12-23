@@ -129,8 +129,11 @@ the `output/` folder next to `main.py` (or the `--out` folder):
 | 10 | Wall Cracking | pier stress against the cracking stress you enter |
 | 11 | Load Combinations | reports missing NSCP 203 combinations |
 
-Names such as "EX", "SpecX", "_SCALED_SPECX" and all limits are in **settings.py**. Change them
-there if your model uses other names (matching is not case sensitive).
+**Your load names do not have to match anything.** Step 0 guesses the seismic patterns (by load
+type and direction), the RS cases and the scaled RS combinations, and shows its guesses in the
+"What the wizard found" tab. If a guess is wrong or missing, press **Choose loads...** (top right),
+pick from the drop-downs (they list what is in your model) and press OK: the wizard re-checks from
+step 0 with your picks. Limits and default inputs are in **settings.py**.
 
 ## 5. Folder map
 

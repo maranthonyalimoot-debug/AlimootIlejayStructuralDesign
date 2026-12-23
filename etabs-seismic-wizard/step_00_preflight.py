@@ -33,13 +33,30 @@ TITLE = "0 - Preflight"
 NEEDS = []
 WRITES = ["stories_top_down", "story_height_m", "story_elevation_m", "seismic_stories",
           "base_story", "hn_m", "patterns", "rs_cases", "scaled_combos", "auto_seismic",
-          "eccentricity_steps"]
+          "eccentricity_steps", "load_options"]
 
 STORY_TABLE = "Story Definitions"
 AUTO_SEISMIC_TABLE = "Load Pattern Definitions - Auto Seismic - UBC 97"
 LOAD_PATTERNS_TABLE = "Load Pattern Definitions"
 BASE_REACTIONS_TABLE = "Base Reactions"
 RS_CASE_TABLE = "Load Case Definitions - Response Spectrum"
+NONE_CHOICE = "(none)"              # what the "Choose loads..." window shows for "nothing"
+
+# The items you can pick in the "Choose loads..." window (window.py shows one drop-down each).
+# options = which list from shared["load_options"] fills the drop-down.
+LOAD_CHOICES = [
+    {"key": "pattern_design_x", "label": "Seismic pattern - design X", "options": "patterns"},
+    {"key": "pattern_design_y", "label": "Seismic pattern - design Y", "options": "patterns"},
+    {"key": "pattern_drift_x", "label": "Seismic pattern - drift X", "options": "patterns"},
+    {"key": "pattern_drift_y", "label": "Seismic pattern - drift Y", "options": "patterns"},
+    {"key": "rs_x", "label": "Response spectrum case X", "options": "rs_cases"},
+    {"key": "rs_y", "label": "Response spectrum case Y", "options": "rs_cases"},
+    {"key": "combo_design_x", "label": "Scaled RS combination - design X", "options": "combos"},
+    {"key": "combo_design_y", "label": "Scaled RS combination - design Y", "options": "combos"},
+    {"key": "combo_drift_x", "label": "Scaled RS combination - drift X", "options": "combos"},
+    {"key": "combo_drift_y", "label": "Scaled RS combination - drift Y", "options": "combos"},
+]
+
 ETABS_BASE_STORY = "Base"          # ETABS default bottom story, not in "Story Definitions"
 
 # The eccentricity flag columns, in the order ETABS numbers the steps (Step Number 1, 2, 3).
@@ -82,6 +99,7 @@ def run(model, shared):
     result.add_line("Analysis has been run", "Yes")
 
     found_rows = []          # rows for the "What the wizard found" table
+    shared["load_options"] = {"patterns": [], "rs_cases": [], "combos": []}   # for "Choose loads..."
     if not _read_stories(model, shared, result):
         return result
     if not _read_seismic_patterns(model, shared, result, found_rows):
@@ -255,17 +273,20 @@ def _pattern_direction(parent_row):
 
 def _read_seismic_patterns(model, shared, result, found_rows):
     """
-    Find the design and drift seismic patterns for X and Y from what is defined in ETABS:
-    every UBC 97 auto-seismic pattern, its direction (X Dir? / Y Dir? flags) and its load type
-    ("Seismic" = design, "Seismic (Drift)" = drift). Names like EX or EQX do not matter.
-    BLOCK if no design pattern is found for X or Y.
+    Find the design and drift seismic patterns for X and Y. Your choice in "Choose loads..." is
+    used first; otherwise the wizard guesses from what is defined in ETABS: every UBC 97
+    auto-seismic pattern, its direction (X Dir? / Y Dir? flags) and its load type ("Seismic" =
+    design, "Seismic (Drift)" = drift). BLOCK if no design pattern is found for X or Y.
     """
     rows = read_table(model, AUTO_SEISMIC_TABLE, result)
     groups = _group_auto_seismic_rows(rows)
     pattern_types = _read_pattern_types(model, result)
+    shared["load_options"]["patterns"] = list(groups.keys())
     patterns = {}
     for key, wanted in PATTERNS_WANTED.items():
-        patterns[key] = _pick_pattern(groups, pattern_types, wanted, found_rows, result)
+        guess = _guess_pattern(groups, pattern_types, wanted, result)
+        patterns[key] = _choose(shared, "pattern_" + key, list(groups.keys()), guess,
+                                wanted["label"], found_rows, result)
     if patterns["design_x"] == "" or patterns["design_y"] == "":
         _block_no_design_pattern(groups, pattern_types, result)
         return False
@@ -327,30 +348,22 @@ def _pattern_candidates(groups, pattern_types, wanted):
     return candidates
 
 
-def _pick_pattern(groups, pattern_types, wanted, found_rows, result):
+def _guess_pattern(groups, pattern_types, wanted, result):
     """
-    One pattern for this direction and type. If ETABS has several, the name in settings.py
-    decides; otherwise the first one is used with a WARN. Returns the real name or ''.
+    The wizard's guess for one direction and type: {"name", "how"} (name "" if none).
+    If ETABS has several, the name in settings.py decides, else the first one (with a NOTE).
     """
-    label = wanted["label"]
     candidates = _pattern_candidates(groups, pattern_types, wanted)
     if not candidates:
-        found_rows.append([label, "(none)", "not found"])
-        return ""
+        return {"name": "", "how": "not found"}
     if len(candidates) == 1:
-        chosen = candidates[0]
-        found_rows.append([label, chosen, _how_type_was_found(chosen, pattern_types)])
-        return chosen
-
+        return {"name": candidates[0], "how": _how_type_was_found(candidates[0], pattern_types)}
     chosen = find_name(candidates, wanted["settings_name"])
     if chosen is not None:
-        found_rows.append([label, chosen, "several found; settings.py name used"])
-        return chosen
-    chosen = candidates[0]
-    found_rows.append([label, chosen, "several found; first one used"])
-    result.add_message("WARN", f"Several patterns could be {label}: {', '.join(candidates)}. "
-                               f"'{chosen}' was used. Put the one you want in settings.py.")
-    return chosen
+        return {"name": chosen, "how": "several found; settings.py name used"}
+    result.add_message("NOTE", f"Several patterns could be {wanted['label']}: {', '.join(candidates)}. "
+                               f"'{candidates[0]}' was used. Press 'Choose loads...' to pick another.")
+    return {"name": candidates[0], "how": "several found; first one used"}
 
 
 def _block_no_design_pattern(groups, pattern_types, result):
@@ -363,7 +376,8 @@ def _block_no_design_pattern(groups, pattern_types, result):
     found_text = ", ".join(found) if found else "none"
     result.add_message("BLOCK", "A UBC 97 auto-seismic DESIGN pattern (load type 'Seismic') is needed "
                                 f"for both X and Y. Auto-seismic patterns found: {found_text}. "
-                                "Define the missing one in ETABS, run, then Re-check.")
+                                "Pick them with 'Choose loads...', or define the missing one in ETABS, "
+                                "run, then Re-check.")
 
 
 def _eccentricity_steps(group, direction, result):
@@ -405,36 +419,31 @@ def _rs_case_candidates(model, result, base_reaction_rows):
 
 
 def _find_rs_cases(model, shared, result, found_rows, base_reaction_rows):
-    """Find SpecX / SpecY. Missing = NOTE: step 6 decides if they are needed (dynamic analysis)."""
+    """Find the RS cases for X and Y (your choice first, else a guess). Missing = NOTE only:
+    step 6 decides if they are needed (dynamic analysis)."""
     candidates = _rs_case_candidates(model, result, base_reaction_rows)
-    rs_cases = {
-        "x": _pick_rs_case(candidates, "x", settings.RS_CASE_X, base_reaction_rows, found_rows, result),
-        "y": _pick_rs_case(candidates, "y", settings.RS_CASE_Y, base_reaction_rows, found_rows, result),
-    }
+    shared["load_options"]["rs_cases"] = candidates
+    rs_cases = {}
+    for direction, settings_name in (("x", settings.RS_CASE_X), ("y", settings.RS_CASE_Y)):
+        guess = _guess_rs_case(candidates, direction, settings_name, base_reaction_rows)
+        rs_cases[direction] = _choose(shared, "rs_" + direction, candidates, guess,
+                                      f"RS case {direction.upper()}", found_rows, result)
     shared["rs_cases"] = rs_cases
     if rs_cases["x"] == "" or rs_cases["y"] == "":
-        result.add_message("NOTE", f"Response spectrum case '{settings.RS_CASE_X}' or "
-                                   f"'{settings.RS_CASE_Y}' was not found. It is only needed when dynamic "
-                                   "analysis is required (step 5 decides, step 6 checks). To use it, "
-                                   "define it (or set its name in settings.py), run, then Re-check.")
+        result.add_message("NOTE", "A response spectrum case for X or Y was not found. It is only needed "
+                                   "when dynamic analysis is required (step 5 decides, step 6 checks). "
+                                   "Pick it with 'Choose loads...'.")
 
 
-def _pick_rs_case(candidates, direction, settings_name, base_reaction_rows, found_rows, result):
-    """The RS case for one direction: the settings.py name, else the one that pushes this way."""
-    item_label = f"RS case {direction.upper()}"
+def _guess_rs_case(candidates, direction, settings_name, base_reaction_rows):
+    """The wizard's guess: the settings.py name, else the RS case that pushes in this direction."""
     real_name = find_name(candidates, settings_name)
     if real_name is not None:
-        found_rows.append([item_label, real_name, "settings.py"])
-        return real_name
-
+        return {"name": real_name, "how": "settings.py name"}
     for name in candidates:
         if _main_direction_of_case(base_reaction_rows, name) == direction:
-            found_rows.append([item_label, name, "auto-detected (largest base shear direction)"])
-            result.add_message("NOTE", f"'{settings_name}' was not found, so '{name}' was auto-detected as "
-                                       f"{item_label}. Change the name in settings.py if this is wrong.")
-            return name
-    found_rows.append([item_label, "(none)", "not found"])
-    return ""
+            return {"name": name, "how": "detected: largest base shear direction"}
+    return {"name": "", "how": "not found"}
 
 
 def _main_direction_of_case(base_reaction_rows, case_name):
@@ -461,22 +470,16 @@ def _all_combo_names(model, base_reaction_rows):
 
 
 def _find_scaled_combos(model, shared, result, found_rows, base_reaction_rows):
-    """Find the 4 scaled RS combos (missing ones are only a NOTE here; step 6 checks them)."""
+    """Find the 4 scaled RS combos (your choice first, else a guess). Missing ones are only a
+    NOTE here; step 6 checks them."""
     combo_names = _all_combo_names(model, base_reaction_rows)
+    shared["load_options"]["combos"] = combo_names
     scaled_combos = {}
-    missing_names = []
     for key, wanted_name in SCALED_COMBOS_WANTED.items():
-        real_name = find_name(combo_names, wanted_name)
-        if real_name is None:
-            scaled_combos[key] = ""
-            missing_names.append(wanted_name)
-            found_rows.append([f"Scaled RS combo ({key})", "(none)", "not found"])
-        else:
-            scaled_combos[key] = real_name
-            found_rows.append([f"Scaled RS combo ({key})", real_name, "settings.py"])
+        guess = _guess_scaled_combo(combo_names, key, wanted_name)
+        scaled_combos[key] = _choose(shared, "combo_" + key, combo_names, guess,
+                                     f"Scaled RS combo ({key})", found_rows, result)
     shared["scaled_combos"] = scaled_combos
-    if missing_names:
-        _note_missing_scaled_combos(missing_names, combo_names, result)
 
     combos_to_show = []
     for name in scaled_combos.values():
@@ -485,16 +488,61 @@ def _find_scaled_combos(model, shared, result, found_rows, base_reaction_rows):
     model.show_combos(combos_to_show)
 
 
-def _note_missing_scaled_combos(missing_names, combo_names, result):
-    """NOTE the missing names, and list the combinations that have "SCALED" in their name."""
-    look_alikes = []
+def _guess_scaled_combo(combo_names, key, wanted_name):
+    """
+    The wizard's guess for one scaled RS combination, e.g. key "drift_x":
+    the settings.py name if it exists, else a combination with SCALED in the name, the word
+    DRIFT only for the drift ones, and the direction letter (X or Y) in the rest of the name
+    (so "_SCALED_SPECXY" is a guess for both design X and design Y).
+    """
+    real_name = find_name(combo_names, wanted_name)
+    if real_name is not None:
+        return {"name": real_name, "how": "settings.py name"}
+    wants_drift = key.startswith("drift")
+    direction_letter = key[-1].upper()                     # "x" -> "X"
     for name in combo_names:
-        if "SCALED" in name.upper():
-            look_alikes.append(name)
-    text = (f"Combination(s) {', '.join(missing_names)} were not found. They are checked in step 6 "
-            "(RS scaling).")
-    if look_alikes:
-        text = text + (f" Combinations with 'SCALED' in the name: {', '.join(look_alikes)}. If one of "
-                       "them is meant, name it as in settings.py (or change the name in settings.py), "
-                       "run, then Re-check.")
-    result.add_message("NOTE", text)
+        upper_name = name.upper()
+        if "SCALED" not in upper_name or ("DRIFT" in upper_name) != wants_drift:
+            continue
+        rest_of_name = upper_name.replace("SCALED", "").replace("DRIFT", "")
+        if direction_letter in rest_of_name:
+            return {"name": name, "how": "guessed from the name - check it"}
+    return {"name": "", "how": "not found"}
+
+
+# ----------------------------------------------------------------------------- your choices ("Choose loads...")
+def _user_choice(shared, choice_key):
+    """
+    What you picked in the "Choose loads..." window for this item:
+    None = nothing picked (use the guess), "" = you picked "(none)", else the name.
+    """
+    load_selection = shared["user_inputs"].get("load_selection") or {}
+    choice = load_selection.get(choice_key)
+    if choice is None:
+        return None
+    if choice == NONE_CHOICE:
+        return ""
+    return choice
+
+
+def _choose(shared, choice_key, options, guess, label, found_rows, result):
+    """
+    Your choice if you made one (and it still exists in the model), else the wizard's guess.
+    Adds a row to the "What the wizard found" table. Returns the ETABS name, or "".
+    """
+    choice = _user_choice(shared, choice_key)
+    if choice == "":
+        found_rows.append([label, "(none)", "selected by you"])
+        return ""
+    if choice is not None:
+        real_name = find_name(options, choice)
+        if real_name is not None:
+            found_rows.append([label, real_name, "selected by you"])
+            return real_name
+        result.add_message("WARN", f"Your choice '{choice}' for {label} is not in the model any more, "
+                                   "so the wizard's guess is used. Press 'Choose loads...' to pick again.")
+    if guess["name"] == "":
+        found_rows.append([label, "(none)", "not found - press 'Choose loads...'"])
+    else:
+        found_rows.append([label, guess["name"], guess["how"]])
+    return guess["name"]
