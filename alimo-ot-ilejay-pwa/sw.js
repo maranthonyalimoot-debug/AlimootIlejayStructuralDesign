@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v8';
+const CACHE_VERSION = 'v9';
 const CACHE_NAME = `alimo-ot-ilejay-${CACHE_VERSION}`;
 
 // App shell + key imagery — precached so the site is browsable offline.

@@ -113,6 +113,9 @@ document.getElementById('year').textContent = new Date().getFullYear();
   function updateAlliedPlansVisibility() {
     if (!roleSelect || !alliedPlansGroup) return;
     alliedPlansGroup.hidden = roleSelect.value === '' || roleSelect.value === 'Architect';
+    // Hidden required fields would fail validation with no visible message, leaving
+    // Next and Send doing nothing. Disabled fields are skipped and not submitted.
+    alliedPlansGroup.querySelectorAll('select, input').forEach((el) => { el.disabled = alliedPlansGroup.hidden; });
   }
   if (roleSelect) roleSelect.addEventListener('change', updateAlliedPlansVisibility);
   updateAlliedPlansVisibility();
