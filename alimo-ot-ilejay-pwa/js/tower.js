@@ -19,7 +19,7 @@ const VIEWS = {
   slabs:   { show: { ...ALL, crown: 0 }, hi: ['slabs'], cam: [52, 24, 165, 31] },
   beams:   { show: { ...ALL, crown: 0, slabs: 0 }, hi: ['beams'], cam: [30, 20, 160, 31] },
   columns: { show: { ...ALL, crown: 0, slabs: 0, beams: 0 }, hi: ['columns', 'walls'], cam: [22, 12, 165, 31] },
-  walls:   { show: { ...ALL, crown: 0, slabs: 0, beams: 0, columns: 0 }, hi: ['walls'], cam: [34, 10, 165, 31], lean: 7 },
+  lateral: { show: { ...ALL, crown: 0, slabs: 0 }, hi: ['beams', 'columns', 'walls'], cam: [34, 10, 165, 31], lean: 7 },
   ground:  { show: ALL, hi: ['mat', 'piles'], cam: [40, 5, 200, 20], ground: 0 },
 };
 
@@ -142,16 +142,16 @@ function start() {
   member('slabs', '#eef0ec', slabs, 9);
   member('crown', '#26302d', crown);
 
-  // Wind arrows for the shear-wall chapter: longer with height, as wind pressure is.
+  // Wind arrows for the wind and earthquake chapter: longer with height, as wind pressure is.
   const arrows = new THREE.Group();
   const ink = new THREE.MeshBasicMaterial({ color: '#1d2422', transparent: true, opacity: 0 });
   for (let i = 0; i < 6; i++) {
-    const len = 7 + i * 2.2, y = 6 + i * 11;
+    const len = 5 + i * 1.6, y = 14 + i * 9.6;
     const shaft = new THREE.Mesh(new THREE.BoxGeometry(len, 0.45, 0.45), ink);
-    shaft.position.set(-13 - len / 2, y, 0);
+    shaft.position.set(-20.5 - len / 2, y, 0);
     const head = new THREE.Mesh(new THREE.ConeGeometry(1.2, 3, 16), ink);
     head.rotation.z = -Math.PI / 2;
-    head.position.set(-11.5, y, 0);
+    head.position.set(-19, y, 0);
     arrows.add(shaft, head);
   }
   scene.add(arrows);
