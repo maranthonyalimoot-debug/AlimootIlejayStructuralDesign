@@ -1,4 +1,4 @@
-"""Writes the four sample ETABS text models (.e2k). Units kN, m, C.
+"""Writes the sample ETABS text models (.e2k). Units kN, m, C.
 
     python3 generate.py            # writes *.e2k beside this file
 
@@ -24,6 +24,7 @@ USES = {
     'RESIDENTIAL':  (2.8, 1.9, 'LLR'),
     'HALLWAY':      (1.6, 4.8, 'LLNR'),
     'BALCONY':      (1.6, 2.9, 'LLR'),
+    'OFFICE':       (2.6, 2.4, 'LLR'),
     'RETAIL':       (2.6, 4.8, 'LLNR'),
     'AMENITY DECK': (3.0, 4.8, 'LLNR'),
     'ROOF DECK':    (2.0, 1.9, 'LROOF'),
@@ -419,10 +420,72 @@ def mix01():
     return m
 
 
+def cells_model(name, title, gx, gy, stories, cells, use, size, cores=(), ext=lambda k: CHB, fc=4, slab=125):
+    """Any plan made of grid cells. cells(k) gives the cells (i, j) of floor k; they may only shrink going up.
+    size(k) gives (girder, beam, column). cores are cells whose left half is a stair opening."""
+    m = Model(name, title, gx, gy, stories)
+    n = len(stories)
+
+    def edges(c):                               # girder position -> number of cells beside it
+        e = {}
+        for i, j in c:
+            for q in (('X', i, j), ('X', i, j + 1), ('Y', i, j), ('Y', i + 1, j)): e[q] = e.get(q, 0) + 1
+        return e
+    for k, (st, _) in enumerate(stories):
+        here, above, H = set(cells(k)), set(cells(k + 1)) if k + 1 < n else set(), m.H(st)
+        G, B, C = size(k)
+        for i, j in sorted({(i + a, j + b) for i, j in here for a in (0, 1) for b in (0, 1)}): m.col(gx[i], gy[j], st, C, fc)
+        E, up, g = edges(here), edges(above), {}
+        for d, i, j in sorted(E):
+            g[d, i, j] = m.beam(gx[i], gy[j], gx[i + (d == 'X')], gy[j + (d == 'Y')], st, G, fc=fc)
+            if up.get((d, i, j)) == 1: m.wall(g[d, i, j], st, ext(k + 1) * (H - G[1] / 1000))
+            elif E[d, i, j] == 1: m.wall(g[d, i, j], st, CHB * 1.0)                 # parapet
+        for i, j in sorted(here):
+            x0, x1, y0, y1 = gx[i], gx[i + 1], gy[j], gy[j + 1]
+            xm = (x0 + x1) / 2
+            b = m.beam(xm, y0, xm, y1, st, B, 'B')
+            u = use(k, (i, j) in above)
+            if (i, j) in cores and (i, j) in above:
+                stair(m, st, [g['Y', i, j], b], xm - x0)
+            else:
+                m.slab(x0, y0, xm, y1, st, slab, 'MECH DECK' if (i, j) in cores else u)
+            m.slab(xm, y0, x1, y1, st, slab, u)
+    return m
+
+
+def grid(nx, ny): return {(i, j) for i in range(nx) for j in range(ny)}
+
+
+def res03():
+    return cells_model('RES-03', 'Five-storey L-shaped condominium', cum(*[6] * 7), cum(*[6] * 5), [('2F', 3.5)] + [(f'{n}F', 3.0) for n in (3, 4, 5)] + [('ROOF', 3.0)],
+                       lambda k: {(i, j) for i, j in grid(7, 5) if i < 2 or j < 2}, lambda k, up: 'RESIDENTIAL' if up else 'ROOF DECK',
+                       lambda k: ((400, 600), (250, 450), (600, 600) if k < 3 else (550, 550)), cores={(6, 1), (2, 1), (1, 4)})
+
+
+def com02():
+    return cells_model('COM-02', 'Six-storey office building with setback at the fifth floor', cum(*[7.5] * 6), cum(*[8] * 3), [('2F', 4.5)] + [(f'{n}F', 3.8) for n in (3, 4, 5, 6)] + [('ROOF', 3.8)],
+                       lambda k: grid(6, 3) if k < 4 else {c for c in grid(6, 3) if 0 < c[0] < 5}, lambda k, up: 'OFFICE' if up else 'ROOF DECK' if k == 5 else 'AMENITY DECK',
+                       lambda k: ((450, 750), (300, 600), (800, 800) if k < 3 else (700, 700)), cores={(1, 2), (4, 0)}, ext=lambda k: 1.5, fc=5, slab=150)
+
+
+def com03():
+    return cells_model('COM-03', 'Two-storey U-shaped shopping strip', cum(*[7] * 8), cum(*[7.5] * 4), [('2F', 4.5), ('ROOF', 4.2)],
+                       lambda k: {(i, j) for i, j in grid(8, 4) if j == 3 or i < 2 or i > 5}, lambda k, up: 'RETAIL' if up else 'ROOF DECK',
+                       lambda k: ((350, 650), (250, 550), (550, 550)), cores={(0, 0), (7, 0), (4, 3)}, ext=lambda k: 2.0, slab=150)
+
+
+def mix02():
+    ring = grid(6, 5) - {(i, j) for i in (2, 3) for j in (1, 2, 3)}
+    return cells_model('MIX-02', 'Mixed-use courtyard block: retail below, apartments around a deck', cum(7, 6, 7, 7, 6, 7), cum(7, 6, 7, 6, 7),
+                       [('2F', 4.5), ('3F', 4.2), ('4F', 3.2), ('5F', 3.2), ('6F', 3.2), ('ROOF', 3.2)],
+                       lambda k: grid(6, 5) if k < 2 else ring, lambda k, up: 'RETAIL' if k == 0 else ('RESIDENTIAL' if up else 'AMENITY DECK' if k == 1 else 'ROOF DECK'),
+                       lambda k: ((450, 700), (300, 550), (850, 850) if k < 2 else (650, 650)), cores={(0, 0), (5, 4), (1, 2)}, fc=5, slab=150)
+
+
 # ---- member sizes, mm (width, depth) ----
 G2, C2a, C2b = (350, 600), (600, 600), (550, 550)
 G3, C3 = (400, 750), (650, 650)
 G4P, G4T, C4a, C4b, C4p = (500, 750), (500, 750), (850, 850), (750, 750), (650, 650)
 
 if __name__ == '__main__':
-    for f in (res01, res02, com01, mix01): f().write()
+    for f in (res01, res02, com01, mix01, res03, com02, com03, mix02): f().write()

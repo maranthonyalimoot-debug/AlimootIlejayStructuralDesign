@@ -43,7 +43,7 @@ def view3d(ax, m):
     ax.add_collection3d(Poly3DCollection(F, facecolors=C, edgecolors=(0, 0, 0, .18), linewidths=.15, clip_on=False))
     xs, ys = zip(*m['pt'].values())
     ax.set_xlim(min(xs), max(xs)); ax.set_ylim(min(ys), max(ys)); ax.set_zlim(0, z)
-    ax.set_box_aspect((max(xs) - min(xs), max(ys) - min(ys), z), zoom=1.3); ax.view_init(24, -58); ax.set_axis_off()
+    ax.set_box_aspect((max(xs) - min(xs), max(ys) - min(ys), z), zoom=1.3 if (max(ys) - min(ys)) < .75 * (max(xs) - min(xs)) else 1.1); ax.view_init(24, -58); ax.set_axis_off()
 
 
 def plan(ax, m, st, title):
