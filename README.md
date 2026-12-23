@@ -35,3 +35,12 @@ The "Contact" section on the site (`index.html`) is a multi-step wizard that sub
 - **Auth:** Supabase Auth (email/password). Accounts for both emails already exist; manage/reset them from the Supabase dashboard under Authentication → Users.
 - **Realtime:** all three tables are in the `supabase_realtime` publication, so the board auto-refreshes when either person makes a change, or a new inquiry comes in.
 - The publishable key in `admin/js/supabaseClient.js` (and `js/supabaseClient.js` on the public site) is safe to commit — it's meaningless without a matching RLS-allowed session. Never commit the project's **service_role** key anywhere in this repo.
+
+### Quotes tab
+
+Fee calculator, quotation and partner split, one record per quote (`STK-Q-YYYY-###`).
+
+- **Setup:** run `supabase/quotes.sql` once in the Supabase SQL editor before deploying. Until then the tab shows a setup message and the other tabs work as usual.
+- **Code:** `admin/js/quotes.js` (calculations, editor, print view) and `admin/css/quotes.css`. Tests: `node --test tests/quotes.test.js`.
+- **Rates and partner shares** are stored in `quote_settings`, not in this repo, because the admin JavaScript is publicly downloadable. Change them with "Save as defaults". Each quote keeps its own copy, so new defaults never alter an old quote.
+- **Client copy:** "Print or save PDF" never includes the split, direct costs or scope shares.
