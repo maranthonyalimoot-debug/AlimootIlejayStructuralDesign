@@ -1,15 +1,15 @@
 // Run: node --test tests/quotes.test.js   (sample percentages only)
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { calcQuote, calcSplit, nextQuoteNo, quoteFieldsFromLead } = require('../alimo-ot-ilejay-pwa/admin/js/quotes.js');
+const { calcQuote, calcSplit, upgradeSplit, nextQuoteNo, quoteFieldsFromLead } = require('../alimo-ot-ilejay-pwa/admin/js/quotes.js');
 const P = ['A', 'B'];
 const quote = (over = {}, split = {}) => ({
   floorArea: 100, rate: 100, minFee: 5000, scaleMinimum: true, printing: 0, directCosts: 0,
   scope: [{ id: 'analysis', on: true, share: 80 }, { id: 'signing', on: true, share: 20 }],
   payments: [{ pct: 33 }, { pct: 33 }, { pct: 34 }],
-  split: { who: { find: 'B', business: 'B', software: 'A', run: 'A', sign: 'A' },
-    shares: { find: 5, business: 15, software: 10, run: 30, sign: 20, check: 4 },
-    softwareUsed: true, secondCheck: true, ...split }, ...over,
+  split: { who: { find: 'B', business: 'B', software: 'A', run: 'A', sign: 'A', review: 'B' },
+    shares: { find: 5, business: 15, run: 30, sign: 20, review: 10 },
+    softwareFee: 1000, ...split }, ...over,
 });
 const sum = (s) => s.totals.A + s.totals.B + s.fund;
 
@@ -37,18 +37,23 @@ test('a 0% final milestone never picks up a rounding peso', () => {
 test('no scope means no fee', () => {
   assert.equal(calcQuote(quote({ scope: [{ id: 'analysis', on: false, share: 80 }], scaleMinimum: false })).fee, 0);
 });
-test('split: second check comes out of the signing share', () => {
-  const s = calcSplit(quote(), P);
-  assert.deepEqual(s.totals, { A: 5600, B: 2400 }); assert.equal(s.fund, 2000);
+test('split: software is a fixed amount taken off before the percentages', () => {
+  const s = calcSplit(quote(), P); // 10,000 fee, 1,000 software, percentages of 9,000
+  assert.deepEqual(s.totals, { A: 1000 + 2700 + 1800, B: 450 + 1350 + 900 });
+  assert.equal(s.fund, 1800); assert.equal(s.fundPct, 20);
+  assert.equal(calcSplit(quote({ floorArea: 500 }), P).lines.find(l => l.id === 'software').amount, 1000);
 });
-test('split: no check fee when different people run and sign', () => {
-  const s = calcSplit(quote({}, { who: { find: 'B', business: 'B', software: 'A', run: 'A', sign: 'B' } }), P);
-  assert.deepEqual(s.totals, { A: 4000, B: 4000 });
-});
-test('split: unused software and signing go to the job runner', () => {
+test('split: unused signing goes to the job runner', () => {
   const scope = [{ id: 'analysis', on: true, share: 100 }, { id: 'signing', on: false, share: 0 }];
-  const s = calcSplit(quote({ scope }, { softwareUsed: false }), P);
-  assert.equal(s.lines.find(l => l.id === 'run').amount, 6000); assert.equal(s.totals.B, 2000);
+  const s = calcSplit(quote({ scope }), P);
+  assert.equal(s.lines.find(l => l.id === 'run').amount, 4500); assert.equal(sum(s), 10000);
+});
+test('split: quotes saved in the old format still open', () => {
+  const old = quote(); old.split = { who: { find: 'Samantha', business: 'Samantha', software: 'Mar Anthony', run: 'Mar Anthony', sign: 'Mar Anthony' },
+    shares: { find: 5, business: 15, software: 10, run: 30, sign: 20, check: 4 }, softwareUsed: true, secondCheck: true };
+  const q = upgradeSplit(old);
+  assert.equal(q.split.softwareFee, 1000); assert.equal(q.split.shares.sign, 16); assert.equal(q.split.shares.review, 4);
+  assert.equal(q.split.who.review, 'Samantha'); assert.equal(upgradeSplit(q), q);
 });
 test('split: direct costs come off first and nothing is lost', () => {
   const q = quote({ directCosts: 1337, floorArea: 123.45 });

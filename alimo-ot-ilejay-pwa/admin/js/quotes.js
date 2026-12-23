@@ -28,9 +28,9 @@ const QUOTE_MILESTONES = [
 const QUOTE_ROLES = [
   { id: 'find', label: 'Finding the client' },
   { id: 'business', label: 'Contracts, proposals, marketing' },
-  { id: 'software', label: 'Software' },
   { id: 'run', label: 'Running the job' },
-  { id: 'sign', label: 'Signing and review' },
+  { id: 'sign', label: 'Engineer of record' },
+  { id: 'review', label: 'Review' },
 ];
 
 const QUOTE_TERMS = [
@@ -74,27 +74,47 @@ function calcSplit(q, partners) {
   const share = s.shares || {};
   const who = s.who || {};
   const { fee } = calcQuote(q);
+  // Software is a fixed amount, like an outsourced drafting bill, so it comes
+  // off before the percentages are applied.
+  const software = n0(s.softwareFee);
   const pool = fee - n0(q.directCosts);
+  const base = pool - software;
   const signing = !!(q.scope || []).find(i => i.id === 'signing')?.on;
-  const part = (pct) => Math.round(pool * pct / 100);
+  const part = (pct) => Math.round(base * pct / 100);
 
   const lines = [
+    { id: 'software', who: who.software, amount: software },
     { id: 'find', who: who.find, amount: part(n0(share.find)) },
     { id: 'business', who: who.business, amount: part(n0(share.business)) },
-    { id: 'software', who: who.software, amount: s.softwareUsed ? part(n0(share.software)) : 0 },
-    // Unused software and signing shares go to whoever runs the job.
-    { id: 'run', who: who.run, amount: part(n0(share.run) + (s.softwareUsed ? 0 : n0(share.software)) + (signing ? 0 : n0(share.sign))) },
+    // Without signing in the scope, that share goes to whoever runs the job.
+    { id: 'run', who: who.run, amount: part(n0(share.run) + (signing ? 0 : n0(share.sign))) },
+    { id: 'sign', who: who.sign, amount: signing ? part(n0(share.sign)) : 0 },
+    { id: 'review', who: who.review, amount: part(n0(share.review)) },
   ];
-  const checkOn = !!s.secondCheck && signing && who.run === who.sign;
-  const check = checkOn ? Math.min(part(n0(share.check)), part(n0(share.sign))) : 0;
-  lines.push({ id: 'sign', who: who.sign, amount: signing ? part(n0(share.sign)) - check : 0 });
-  if (checkOn) lines.push({ id: 'check', who: partners.find(p => p !== who.run), amount: check });
 
   const totals = Object.fromEntries(partners.map(p => [p, 0]));
   lines.forEach(l => { if (l.who in totals) totals[l.who] += l.amount; });
   const fund = pool - lines.reduce((sum, l) => sum + l.amount, 0);
   const sharePct = QUOTE_ROLES.reduce((sum, r) => sum + n0(share[r.id]), 0);
-  return { pool, lines, totals, fund, fundPct: 100 - sharePct };
+  return { base, lines, totals, fund, fundPct: 100 - sharePct };
+}
+
+// Quotes saved before software became a fixed amount: turn its percentage into
+// pesos, and split the old second check out of the signing share.
+function upgradeSplit(q) {
+  const s = q.split || {};
+  if (s.softwareFee !== undefined) return q;
+  const { software = 0, check = 0, ...shares } = s.shares || {};
+  const { softwareUsed, secondCheck, ...rest } = s;
+  const who = s.who || {};
+  const checked = secondCheck && who.run === who.sign ? Math.min(n0(check), n0(shares.sign)) : 0;
+  const pool = calcQuote(q).fee - n0(q.directCosts);
+  return { ...q, split: {
+    ...rest,
+    who: { ...who, review: who.sign === 'Samantha' ? 'Mar Anthony' : 'Samantha' },
+    shares: { ...shares, sign: n0(shares.sign) - checked, review: checked },
+    softwareFee: softwareUsed ? Math.round(pool * n0(software) / 100) : 0,
+  } };
 }
 
 function nextQuoteNo(quotes, year) {
@@ -120,7 +140,7 @@ function quoteFieldsFromLead(lead) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { calcQuote, calcSplit, nextQuoteNo, quoteFieldsFromLead };
+  module.exports = { calcQuote, calcSplit, upgradeSplit, nextQuoteNo, quoteFieldsFromLead };
 }
 
 // ---- Editor state ----
@@ -152,16 +172,16 @@ function blankQuote() {
     scope: QUOTE_SCOPE.map(s => ({ ...s, on: true, share: d.scopeShares?.[s.id] ?? 20 })),
     payments: QUOTE_MILESTONES.map((label, i) => ({ label, pct: d.paymentPcts?.[i] ?? 25 })),
     split: {
-      who: { find: sam, business: sam, software: mar, run: mar, sign: mar },
-      shares: { find: 0, business: 0, software: 0, run: 0, sign: 0, check: 0, ...d.roleShares },
-      softwareUsed: true, secondCheck: true,
+      who: { find: sam, business: sam, software: mar, run: mar, sign: mar, review: sam },
+      shares: Object.fromEntries(QUOTE_ROLES.map(r => [r.id, d.roleShares?.[r.id] ?? 0])),
+      softwareFee: d.softwareFee ?? 0,
     },
   };
 }
 
 function openQuote(id) {
   const saved = quotesCache.find(q => q.id === id);
-  quoteDraft = saved ? JSON.parse(JSON.stringify(saved)) : blankQuote();
+  quoteDraft = saved ? upgradeSplit(JSON.parse(JSON.stringify(saved))) : blankQuote();
   quoteDirty = false;
   renderQuotes(true);
   window.scrollTo(0, 0);
@@ -256,11 +276,12 @@ function renderQuoteEditor(view) {
           <label>One per line<textarea data-k="terms" rows="9">${escapeHtml(q.terms)}</textarea></label>
         </section>
         <section class="quote-panel quote-private"><h3>Partner split <span>Not shown to the client</span></h3>
-          ${num('Direct costs (₱)', 'directCosts')}
+          <div class="quote-grid">
+            ${num('Direct costs (₱)', 'directCosts')}${num('Software, fixed per project (₱)', 'split.softwareFee')}
+          </div>
+          <p class="quote-hint">Both come off the fee first. The percentages below share what is left.</p>
           ${QUOTE_ROLES.map(r => `<div class="quote-row"><span class="quote-grow">${r.label}</span>
             <select data-k="split.who.${r.id}" aria-label="${r.label}">${optionsHtml(Store.ASSIGNEES, q.split.who[r.id])}</select>${pct(`split.shares.${r.id}`, r.label)}</div>`).join('')}
-          <div class="quote-row">${check('split.secondCheck', q.split.secondCheck, 'Second check when one person runs and signs')}${pct('split.shares.check', 'Second check')}</div>
-          ${check('split.softwareUsed', q.split.softwareUsed, 'In-house software used on this job')}
         </section>
       </div>
       <aside class="quote-side">
@@ -310,7 +331,7 @@ function renderQuoteSummary() {
   const q = quoteDraft;
   const c = calcQuote(q);
   const s = calcSplit(q, Store.ASSIGNEES);
-  const label = (id) => id === 'check' ? 'Second check' : QUOTE_ROLES.find(r => r.id === id).label;
+  const label = (id) => id === 'software' ? 'Software' : QUOTE_ROLES.find(r => r.id === id).label;
   const line = (l, v, cls = '') => `<div class="quote-line ${cls}"><span>${l}</span><b>${v}</b></div>`;
   const warn = quoteProblems(q);
   document.getElementById('quoteSummary').innerHTML = `
@@ -331,7 +352,7 @@ function quoteProblems(q) {
   if (Math.abs(c.paymentPct - 100) > 0.001) out.push(`Payments add up to ${c.paymentPct}%, not 100%.`);
   const s = calcSplit(q, Store.ASSIGNEES);
   if (s.fundPct < -0.001) out.push('Partner shares add up to more than 100%.');
-  if (s.pool < 0) out.push('Direct costs are higher than the fee.');
+  if (s.base < 0) out.push('Direct costs and software are higher than the fee.');
   return out;
 }
 
@@ -390,7 +411,7 @@ const quoteActions = {
         rate: n0(q.rate), minFee: n0(q.minFee), scaleMinimum: q.scaleMinimum,
         scopeShares: Object.fromEntries(q.scope.map(s => [s.id, n0(s.share)])),
         paymentPcts: q.payments.map(p => n0(p.pct)),
-        roleShares: q.split.shares,
+        roleShares: q.split.shares, softwareFee: n0(q.split.softwareFee),
       });
       alert('Saved as defaults.');
     });
