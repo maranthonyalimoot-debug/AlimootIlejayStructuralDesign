@@ -145,6 +145,32 @@ def test_rs_scaling_irregular():
     assert any_text_has(messages_with(result, "NOTE"), "_SCALED_SPECXY")
 
 
+def test_rs_scaling_one_srss_combo_for_both_directions():
+    # _SCALED_SPECXY = 1.0 SpecX SRSS 1.1 SpecY, picked for design X and design Y.
+    rows = combo_definitions()
+    rows[4] = {"Name": None, "Load Name": "SpecY", "SF": 1.1}         # 2nd row of _SCALED_SPECXY
+    model = FakeModel({"Base Reactions": base_reactions(), "Load Combination Definitions": rows})
+    shared = make_shared()
+    shared["scaled_combos"]["design_x"] = "_SCALED_SPECXY"
+    shared["scaled_combos"]["design_y"] = "_SCALED_SPECXY"
+    result = step_06_rs_scaling.run(model, shared)
+    assert shared["rs_scaling"]["design_x"]["factor_now"] == 1.0                 # factor on SpecX
+    assert shared["rs_scaling"]["design_y"]["factor_now"] == 1.1                 # factor on SpecY
+    assert "SRSS" in shared["rs_scaling"]["design_x"]["factor_basis"]
+    assert not any_text_has(messages_with(result, "NOTE"), "not checked here")
+
+
+def test_rs_scaling_srss_combo_without_table_is_not_estimated():
+    # V_combo / V_RS would be too high for an SRSS combination, so no estimate is made.
+    model = FakeModel({"Base Reactions": base_reactions()})
+    shared = make_shared()
+    shared["scaled_combos"]["design_x"] = "_SCALED_SPECXY"
+    shared["scaled_combos"]["design_y"] = "_SCALED_SPECXY"
+    step_06_rs_scaling.run(model, shared)
+    assert shared["rs_scaling"]["design_x"]["factor_now"] is None
+    assert "SRSS" in shared["rs_scaling"]["design_x"]["factor_basis"]
+
+
 def test_rs_drift_combo_without_0_7R():
     rows = combo_definitions()
     rows[2] = {"Name": "_SCALED_SPECX_DRIFT", "Load Name": "SpecX", "SF": 0.875}

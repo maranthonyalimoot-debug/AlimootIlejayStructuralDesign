@@ -43,7 +43,7 @@ ETABS tables read
 
 import settings
 import nscp2015
-from etabs_tables import (read_table, select_rows, largest_abs, value_for_name,
+from etabs_tables import (read_table, select_rows, largest_abs, value_for_name, name_in_list, same_name,
                           read_combo_factors, COMBO_TABLE)
 from log_file import log
 from step_result import StepResult
@@ -103,7 +103,7 @@ def _check_one_combo(shared, result, base_rows, combo_factors, check):
     factor_now, basis = None, "no scaled combination found"
     if combo:
         factor_now, basis = _factor_now(combo_factors, base_rows, combo, rs_case,
-                                        check["column"], V_RS_kN)
+                                        check["column"], V_RS_kN, _is_srss_combo(shared, combo_factors, combo))
     values = _scaling_values(check["key"], V_RS_kN, factor_now, shared[check["static_key"]],
                              shared["seismic_params"]["R"])
     values.update({"combo": combo, "rs_case": rs_case, "V_RS_kN": V_RS_kN,
@@ -147,10 +147,32 @@ def _rs_base_shear_kN(base_rows, case_name, column):
     return largest_abs(rows, column)
 
 
-def _factor_now(combo_factors, base_rows, combo, rs_case, column, V_RS_kN):
+def _is_srss_combo(shared, combo_factors, combo):
+    """
+    True if the combination has BOTH RS cases in it (e.g. _SCALED_SPECXY = fx·SpecX SRSS fy·SpecY).
+    Without the combination table we cannot look inside it, so the same combination being picked
+    for design X AND design Y (or drift X AND drift Y) is taken as the sign of one.
+    """
+    if not combo:
+        return False
+    if combo_factors is not None:
+        loads = value_for_name(combo_factors, combo) or {}
+        has_x = value_for_name(loads, shared["rs_cases"].get("x", "")) is not None
+        has_y = value_for_name(loads, shared["rs_cases"].get("y", "")) is not None
+        return has_x and has_y
+    scaled = shared["scaled_combos"]
+    for kind in ("design", "drift"):
+        if same_name(scaled.get(f"{kind}_x", ""), combo) and same_name(scaled.get(f"{kind}_y", ""), combo):
+            return True
+    return False
+
+
+def _factor_now(combo_factors, base_rows, combo, rs_case, column, V_RS_kN, is_srss):
     """
     Scale factor on the RS case inside the combination, and where it came from.
     Returns (factor, basis text). factor is None if it cannot be found.
+    For an SRSS combination (both SpecX and SpecY in it) the factor on THIS direction's RS case
+    is read, e.g. the factor on SpecX for the X check.
     """
     if combo_factors is not None:
         loads = value_for_name(combo_factors, combo)
@@ -159,7 +181,12 @@ def _factor_now(combo_factors, base_rows, combo, rs_case, column, V_RS_kN):
         factor = value_for_name(loads, rs_case)
         if factor is None:
             return None, f"'{rs_case}' is not in the combination"
+        if is_srss:
+            return factor, f"from Load Combination Definitions (factor on {rs_case} in the SRSS combination)"
         return factor, "from Load Combination Definitions"
+    if is_srss:
+        # V_combo / V_RS would be too high: the other direction's RS case adds to FX / FY too.
+        return None, f"SRSS combination - export '{COMBO_TABLE}' to read the factor on {rs_case}"
     # No combination table: factor = V_combo / V_RS (exact for a one-case combination).
     V_combo_kN = _rs_base_shear_kN(base_rows, combo, column)
     if V_combo_kN is None:
@@ -249,17 +276,18 @@ def _two_direction_note(result, combo_factors, shared):
     """NOTE the two-direction combinations (both SpecX and SpecY) that are NOT used here."""
     rs_x = shared["rs_cases"].get("x", "")
     rs_y = shared["rs_cases"].get("y", "")
+    chosen = list(shared["scaled_combos"].values())       # the scaled combos checked above
     two_direction = []
     if combo_factors is not None and rs_x and rs_y:
         for combo, loads in combo_factors.items():
             has_x = value_for_name(loads, rs_x) is not None
             has_y = value_for_name(loads, rs_y) is not None
-            if has_x and has_y:
+            if has_x and has_y and not name_in_list(combo, chosen):
                 two_direction.append(combo)
-    text = "Two-direction (SRSS) combinations are not used for the per-direction scaling check"
     if two_direction:
-        text = text + ": " + ", ".join(two_direction)
-    result.add_message("NOTE", text + ".")
+        result.add_message("NOTE", "Other combinations with both RS cases (not checked here; pick one "
+                                   "with 'Choose loads...' if it is your scaled combination): "
+                                   + ", ".join(two_direction) + ".")
 
 
 def _code_basis_note(result, shared):
