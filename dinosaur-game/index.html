@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dinosaur dash</title>
-<meta name="claude:search" content="A side-scrolling endless runner game in the style of the browser dinosaur game. The player is a teal T. rex who jumps rocks, logs and cycads, ducks pterosaurs and collects eggs to charge a roar that smashes everything ahead. Illustrated volcanic landscape that moves from sunset to night to dawn, played by keyboard or touch, with sound and a saved best score.">
+<meta name="claude:search" content="A side-scrolling endless runner game in the style of the browser dinosaur game. The player picks a T. rex, raptor, triceratops or stegosaurus, each with its own ability, then jumps rocks, logs and cycads, ducks pterosaurs and collects eggs to charge a roar that smashes everything ahead. Illustrated volcanic landscape that moves from sunset to night to dawn, played by keyboard or touch, with sound and a saved best score.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Nunito:wght@700;900&display=swap">
 <style>
 :root{color-scheme:dark;--ink:#2d1238;--cream:#fff1d6;--teal:#17b39b;--hot:#ffd23f}
@@ -25,20 +25,28 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #roar i{position:absolute;inset:0 auto 0 0;width:0;background:var(--teal);transition:width .2s}
 #roar span{position:relative}
 #roar.full{color:var(--ink)}#roar.full i{background:var(--hot)}
-#panel{position:fixed;inset:0;display:grid;place-items:start center;padding:max(64px,11vh) 16px 16px;text-align:center;pointer-events:none}
+#panel{position:fixed;inset:0;display:grid;place-items:start center;padding:max(68px,8vh) 16px 16px;text-align:center;pointer-events:none}
 #panel>div{max-width:760px}
 h1{font:400 clamp(34px,8vw,64px)/1.02 "Bowlby One",Impact,sans-serif;margin:0 0 8px;text-shadow:0 4px 0 var(--ink)}
 #msg{margin:0 auto 14px;font-size:18px;text-shadow:0 1px 0 var(--ink),0 0 12px #2d1238aa}
+#pick{pointer-events:auto;border:0;margin:0 auto;padding:0;max-width:520px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#pick legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#pick label{position:relative;cursor:pointer;background:#2d1238cc;border:3px solid transparent;border-radius:14px;padding:4px 0 6px;font-size:13px;line-height:1.2}
+#pick canvas{position:static;width:100%;height:auto;aspect-ratio:3/2;touch-action:manipulation}
+#pick input{position:absolute;opacity:0;inset:0;margin:0}
+#pick label:has(:checked){border-color:var(--hot);background:#2d1238}
+#pick label:has(:focus-visible){outline:3px solid #fff;outline-offset:2px}
+#perk{margin:8px auto 14px;text-shadow:0 1px 0 var(--ink),0 0 12px #2d1238aa}
 #go{pointer-events:auto;background:var(--hot);color:var(--ink);font-weight:900;font-size:20px;padding:12px 34px;border-radius:16px;box-shadow:0 5px 0 #b3571f}
 #go:active{transform:translateY(4px);box-shadow:0 1px 0 #b3571f}
-#keys{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:18px 0 0;padding:0;list-style:none}
+#keys{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:18px auto 0;padding:0;max-width:520px;list-style:none}
 #keys li{padding:5px 12px}
 #keys b{color:var(--hot);font-weight:900}
-@media(max-height:480px){#panel{padding-top:48px}#keys{margin-top:12px}h1{font-size:34px}}
+@media(max-height:480px){#panel{padding-top:10px}#keys{display:none}h1{font-size:28px;margin:0}#msg{margin-bottom:6px;font-size:15px}#pick{max-width:420px}#perk{margin:4px auto 8px}}
 </style>
 </head>
 <body>
-<canvas id="c" role="img" aria-label="A T. rex running through a volcanic landscape"></canvas>
+<canvas id="c" role="img" aria-label="A dinosaur running through a volcanic landscape"></canvas>
 <div id="hud">
   <div id="nums"><div id="score">0</div><div id="best">Best 0</div></div>
   <button id="mute" aria-pressed="false">Sound on</button>
@@ -46,7 +54,9 @@ h1{font:400 clamp(34px,8vw,64px)/1.02 "Bowlby One",Impact,sans-serif;margin:0 0 
 </div>
 <div id="panel"><div>
   <h1 id="title">Dinosaur dash</h1>
-  <p id="msg" aria-live="polite">Outrun the eruption. Eight eggs charge a roar that clears the path.</p>
+  <p id="msg" aria-live="polite">Outrun the eruption. Eggs charge a roar that clears the path.</p>
+  <fieldset id="pick"><legend>Choose your dinosaur</legend></fieldset>
+  <p id="perk" aria-live="polite"></p>
   <button id="go">Start running</button>
   <ul id="keys"></ul>
 </div></div>
@@ -54,15 +64,42 @@ h1{font:400 clamp(34px,8vw,64px)/1.02 "Bowlby One",Impact,sans-serif;margin:0 0 
 <script>
 {
 const $ = id => document.getElementById(id);
-const cv = $('c'), g = cv.getContext('2d');
+const cv = $('c');
+let g = cv.getContext('2d');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const coarse = matchMedia('(pointer: coarse)').matches;
 
 // ---- Tuning (world units, seconds) ----
 const GRAVITY = 2300, JUMP = 800, SHORT_HOP = 330;
 const START_SPEED = 330, TOP_SPEED = 700, ACCEL = 5.5;
-const EGGS_FOR_ROAR = 8, EGG_POINTS = 25, SMASH_POINTS = 15;
+const SMASH_POINTS = 15;
 const STEP = 1 / 120, DINO_X = 104;
+
+// Playable dinosaurs. Boxes are [left, bottom, right, top] relative to the feet.
+const SPECIES = {
+  rex: {
+    name: 'T. rex', perk: 'T. rex roars after 6 eggs instead of 8.', roarEggs: 6,
+    main: '#17b39b', dark: '#0c6f68', stripe: '#0f8a80', rim: '#7fe8cf', belly: '#c9f2d0', line: '#0c5f5a', accent: '#ffd23f',
+    stand: [[-16, 6, 22, 58], [16, 62, 48, 86]], duck: [[-18, 4, 26, 38], [28, 28, 60, 48]]
+  },
+  raptor: {
+    name: 'Raptor', perk: 'Raptor can jump again in mid-air.', doubleJump: true,
+    main: '#ffb52e', dark: '#b8691a', stripe: '#c9541f', rim: '#ffe39a', belly: '#fff1d6', line: '#7a3212', accent: '#d93b4a',
+    stand: [[-16, 6, 20, 54], [16, 56, 52, 78]], duck: [[-18, 4, 26, 38], [28, 26, 62, 46]]
+  },
+  trike: {
+    name: 'Triceratops', perk: 'Triceratops smashes through its first crash.', shield: true, quad: true,
+    main: '#4aa8ff', dark: '#1f64b0', stripe: '#2b7fd6', rim: '#b5dcff', belly: '#dff0ff', line: '#174a86', accent: '#ff7fa5',
+    stand: [[-34, 6, 20, 54], [16, 34, 50, 76]], duck: [[-34, 4, 22, 42], [20, 10, 54, 46]]
+  },
+  stego: {
+    name: 'Stegosaurus', perk: 'Stegosaurus gets double points for eggs.', eggPoints: 50, quad: true,
+    main: '#a4d64b', dark: '#5b8c26', stripe: '#78ad32', rim: '#dcf79c', belly: '#f3fad0', line: '#3f6618', accent: '#ff7a3c',
+    stand: [[-34, 6, 26, 56], [-22, 56, 14, 78], [26, 26, 52, 46]], duck: [[-34, 4, 26, 44], [26, 12, 54, 32]]
+  }
+};
+let pick = 'rex', sp = SPECIES.rex;
+const eggsNeeded = () => sp.roarEggs || 8, eggPoints = () => sp.eggPoints || 25;
 
 // Each scene: sky top, sky bottom, sun/moon, far, mid, near, ground, ground edge
 const SCENES = [
@@ -75,7 +112,7 @@ const SCENE_LENGTH = 500; // points per scene
 
 $('keys').innerHTML = (coarse
   ? [['Tap', 'jump'], ['Hold tap', 'jump higher'], ['Duck button', 'duck'], ['Roar button', 'smash']]
-  : [['Space or ↑', 'jump, hold for higher'], ['↓', 'duck'], ['R', 'roar'], ['P', 'pause']]
+  : [['← →', 'choose'], ['Space or ↑', 'jump, hold for higher'], ['↓', 'duck'], ['R', 'roar'], ['P', 'pause']]
 ).map(([k, v]) => `<li class="dark"><b>${k}</b> ${v}</li>`).join('');
 
 // ---- State ----
@@ -83,10 +120,13 @@ let VW = 700, VH = 400, GY = 320, scale = 1;
 let mode = 'title'; // title | play | paused | over
 let d, obs, eggs, bits, dist, speed, points, charge, nextAt, wave, shake, time = 0, overAt = 0;
 let best = 0, muted = false;
+try { pick = localStorage.getItem('dino-pick'); } catch {}
+if (!Object.hasOwn(SPECIES, pick)) pick = 'rex';
+sp = SPECIES[pick];
 try { best = +localStorage.getItem('dino-best') || 0; muted = localStorage.getItem('dino-mute') === '1'; } catch {}
 
 function reset() {
-  d = { y: 0, vy: 0, down: false, crouch: 0, run: 0, held: false, buffer: 0, land: 0, mouth: 0 };
+  d = { y: 0, vy: 0, down: false, crouch: 0, run: 0, held: false, buffer: 0, land: 0, mouth: 0, extra: false, shield: !!sp.shield };
   obs = []; eggs = []; bits = [];
   dist = 0; speed = START_SPEED; points = 0; charge = 0; nextAt = VW + 200; wave = -1; shake = 0;
 }
@@ -145,7 +185,7 @@ function burst(x, y, n, colors, v = 200) {
 
 // ---- Actions ----
 function start() {
-  wakeAudio(); reset(); mode = 'play'; show();
+  wakeAudio(); document.activeElement?.blur(); reset(); mode = 'play'; show();
 }
 function press() {
   if (mode === 'play') { d.held = true; d.buffer = .12; }
@@ -154,7 +194,7 @@ function press() {
 }
 function release() { d.held = false; if (d.vy > SHORT_HOP) d.vy = SHORT_HOP; }
 function roar() {
-  if (mode !== 'play' || charge < EGGS_FOR_ROAR) return;
+  if (mode !== 'play' || charge < eggsNeeded()) return;
   charge = 0; wave = 0; d.mouth = .7; shake = .4;
   tone(190, 45, .7, 'sawtooth', .16); tone(120, 35, .8, 'square', .08); hud();
 }
@@ -165,7 +205,7 @@ function togglePause() {
 }
 function die() {
   mode = 'over'; overAt = time; shake = .45; d.mouth = 9;
-  burst(DINO_X + 20, d.y + 50, 18, ['#fff1d6', '#17b39b', '#ffd23f']);
+  burst(DINO_X + 20, d.y + 50, 18, ['#fff1d6', sp.main, sp.accent]);
   tone(300, 60, .45, 'sawtooth', .12);
   const s = Math.floor(points), record = s > best;
   if (record) { best = s; try { localStorage.setItem('dino-best', best); } catch {} }
@@ -179,30 +219,29 @@ function show() {
   $('duck').hidden = !(p && coarse);
   $('roar').hidden = !p;
   $('keys').hidden = mode === 'over';
+  $('pick').hidden = $('perk').hidden = mode === 'paused';
   if (mode === 'paused') { $('title').textContent = 'Paused'; $('msg').textContent = 'The volcano will wait.'; $('go').textContent = 'Keep running'; }
   if (mode === 'over') { $('title').textContent = 'Extinct'; $('go').textContent = 'Run again'; }
   hud();
 }
 let shown = '';
 function hud() {
-  const s = Math.floor(points), key = [s, best, charge, muted].join();
+  const s = Math.floor(points), key = [s, best, charge, muted, pick].join();
   if (key === shown) return;
   shown = key;
   $('score').textContent = s;
   $('best').textContent = 'Best ' + best;
   $('mute').textContent = muted ? 'Sound off' : 'Sound on';
   $('mute').setAttribute('aria-pressed', muted);
-  const full = charge >= EGGS_FOR_ROAR;
+  const full = charge >= eggsNeeded();
   $('roar').className = full ? 'full' : '';
-  $('roar').firstChild.style.width = charge / EGGS_FOR_ROAR * 100 + '%';
-  $('roar').lastChild.textContent = full ? (coarse ? 'ROAR!' : 'Roar! (R)') : `Eggs ${charge}/${EGGS_FOR_ROAR}`;
+  $('roar').firstChild.style.width = charge / eggsNeeded() * 100 + '%';
+  $('roar').lastChild.textContent = full ? (coarse ? 'ROAR!' : 'Roar! (R)') : `Eggs ${charge}/${eggsNeeded()}`;
 }
 
 // ---- Simulation ----
 function dinoBoxes() { // [left, bottom, right, top], relative to feet
-  return d.crouch > .5
-    ? [[-18, 4, 26, 38], [28, 28, 60, 48]]
-    : [[-16, 6, 22, 58], [16, 62, 48, 86]];
+  return d.crouch > .5 ? sp.duck : sp.stand;
 }
 function hits(x, y, w, h) {
   return dinoBoxes().some(([l, b, r, t]) => DINO_X + l < x + w && DINO_X + r > x && d.y + b < y + h && d.y + t > y);
@@ -215,7 +254,10 @@ function step(dt) {
   d.buffer -= dt; d.land -= dt; d.mouth -= dt;
   const ground = d.y <= 0 && d.vy <= 0;
   if (ground && d.buffer > 0) {
-    d.vy = d.held ? JUMP : JUMP * .72; d.buffer = 0; tone(300, 620, .14);
+    d.vy = d.held ? JUMP : JUMP * .72; d.buffer = 0; d.extra = sp.doubleJump; tone(300, 620, .14);
+  } else if (d.buffer > 0 && d.extra && d.y > 12) {
+    d.vy = d.held ? JUMP * .85 : JUMP * .6; d.buffer = 0; d.extra = false;
+    burst(DINO_X, d.y, 7, ['#fff1d6', sp.accent], 110); tone(420, 860, .14);
   }
   if (!ground || d.vy > 0) {
     d.vy -= GRAVITY * (d.down ? 2.4 : 1) * dt;
@@ -241,16 +283,22 @@ function step(dt) {
   }
   eggs = eggs.filter(e => {
     if (hits(e.x - 13, e.y - 15, 26, 30)) {
-      points += EGG_POINTS; if (charge < EGGS_FOR_ROAR) charge++;
+      points += eggPoints(); if (charge < eggsNeeded()) charge++;
       burst(e.x, e.y, 6, ['#fff1d6', '#ffd23f'], 130);
       tone(880, 1320, .1, 'triangle', .12);
-      if (charge === EGGS_FOR_ROAR) tone(1100, 1760, .22, 'triangle', .12, .1);
+      if (charge === eggsNeeded()) tone(1100, 1760, .22, 'triangle', .12, .1);
       return false;
     }
     return e.x > -40;
   });
   obs = obs.filter(o => o.x > -140);
-  if (obs.some(o => hits(o.x, o.y, o.w, o.h))) die();
+  const crash = obs.find(o => hits(o.x, o.y, o.w, o.h));
+  if (crash && d.shield) {
+    d.shield = false; shake = .3; d.mouth = .4; points += SMASH_POINTS;
+    obs = obs.filter(o => o !== crash);
+    burst(crash.x + crash.w / 2, crash.y + crash.h / 2, 18, ['#fff1d6', sp.main, sp.accent], 320);
+    tone(200, 50, .3, 'sawtooth', .14);
+  } else if (crash) die();
 }
 function stepBits(dt) {
   for (const b of bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy -= 700 * dt; b.life -= dt; }
@@ -415,9 +463,10 @@ function egg(e) {
 // Dinosaur outline standing and ducking; the drawing blends between the two
 const STAND = [[-72, -58], [-40, -50], [-16, -62], [2, -62], [10, -80], [20, -93], [36, -92], [54, -86], [58, -72], [46, -64], [30, -66], [27, -54], [26, -38], [10, -23], [-10, -23], [-30, -36]];
 const DUCK  = [[-74, -34], [-42, -36], [-16, -46], [6, -46], [24, -47], [36, -55], [50, -54], [68, -48], [72, -35], [60, -27], [44, -28], [34, -26], [26, -18], [10, -13], [-10, -13], [-30, -24]];
+const RAPTOR_STAND = [[-82, -62], [-44, -50], [-16, -57], [2, -57], [14, -70], [20, -83], [32, -84], [50, -77], [64, -67], [50, -59], [32, -59], [24, -52], [20, -38], [8, -27], [-10, -27], [-32, -40]];
+const RAPTOR_DUCK = [[-82, -36], [-44, -36], [-16, -43], [6, -43], [24, -44], [36, -51], [48, -51], [66, -44], [78, -34], [62, -26], [44, -27], [34, -25], [24, -19], [10, -15], [-10, -15], [-32, -25]];
 function dino() {
-  const c = d.crouch, air = d.y > 0, dead = mode === 'over', idle = mode === 'title';
-  const L = (a, b, e, f) => [mix(a, e, c), mix(b, f, c)];
+  const air = d.y > 0, dead = mode === 'over', idle = mode === 'title';
   const run = idle ? time * 9 : d.run;
   disc('#0004', DINO_X, GY + 5, 34 * (1 - Math.min(.6, d.y / 260)), 5);
   g.save();
@@ -426,44 +475,112 @@ function dino() {
   else if (air) g.rotate(Math.max(-.16, Math.min(.16, -d.vy / 5000)));
   if (d.land > 0) g.scale(1.05, .94);
 
-  const hipY = mix(-34, -23, c), leg = (ph, dark) => {
-    const s = air ? (dark ? .7 : -.5) : Math.sin(run + ph), lift = air ? 7 : Math.max(0, Math.cos(run + ph)) * 12;
-    const fx = -4 + s * 19, fy = -4 - lift, col = dark ? '#0c6f68' : '#17b39b';
-    limb(col, 15, -6, hipY, 4 + s * 9, hipY * .55 - lift * .4);
-    limb(col, 8, 4 + s * 9, hipY * .55 - lift * .4, fx - 3, fy - 4, fx, fy);
+  figure(sp, d, run, air, dead);
+  g.restore();
+}
+// Draws species s at the origin, feet on y = 0, facing right
+function figure(s, d, run, air, dead) {
+  if (s.quad) return fourLegs(s, d, run, air, dead);
+  const c = d.crouch, slim = s === SPECIES.raptor;
+  const L = (a, b, e, f) => [mix(a, e, c), mix(b, f, c)];
+  const hipY = mix(-34, -23, c), leg = (ph, far) => {
+    const k = air ? (far ? .7 : -.5) : Math.sin(run + ph), lift = air ? 7 : Math.max(0, Math.cos(run + ph)) * 12;
+    const fx = -4 + k * 19, fy = -4 - lift, col = far ? s.dark : s.main;
+    limb(col, slim ? 12 : 15, -6, hipY, 4 + k * 9, hipY * .55 - lift * .4);
+    limb(col, slim ? 6 : 8, 4 + k * 9, hipY * .55 - lift * .4, fx - 3, fy - 4, fx, fy);
     limb(col, 7, fx, fy, fx + 11, fy + 1);
     limb('#fff1d6', 3, fx + 13, fy + 2, fx + 15, fy + 2.5);
   };
   leg(Math.PI, true);
   const wag = Math.sin(run * .5) * 5;
-  const pts = STAND.map((p, i) => L(p[0], p[1], DUCK[i][0], DUCK[i][1]));
+  const from = slim ? RAPTOR_STAND : STAND, to = slim ? RAPTOR_DUCK : DUCK;
+  const pts = from.map((p, i) => L(p[0], p[1], to[i][0], to[i][1]));
   pts[0][1] += wag;
-  // spines behind the back
+  const [hx, hy] = slim ? L(0, 8, 14, 40) : L(0, 0, 14, 37);
+  if (slim) { // feathers on the tail and crest
+    for (let i = 0; i < 4; i++) limb(i % 2 ? s.main : s.accent, 5, pts[0][0] + 14, pts[0][1] + 3, pts[0][0] - 10 + i * 3, pts[0][1] - 10 + i * 7);
+    for (let i = 0; i < 4; i++) limb(s.accent, 5, 24 + hx, -84 + hy, 6 + i * 4 + hx, -87 - i * 4 + hy);
+  } else // spines behind the back
   for (let i = 1; i < 8; i++) {
     const [x, y] = L(-46 + i * 7.6, -50 - i * 1.6 + (i < 2 ? 2 : 0), -46 + i * 9, -35 - i * 1.5);
-    poly('#ffd23f', x - 5, y + 6, x - 3, y - 8, x + 6, y + 5);
+    poly(s.accent, x - 5, y + 6, x - 3, y - 8, x + 6, y + 5);
   }
-  blob(pts); g.fillStyle = '#17b39b'; g.fill();
+  blob(pts); g.fillStyle = s.main; g.fill();
   g.save(); g.clip();
   // pale belly and throat, then stripes and a lit top edge
   const B = [[-34, -30], [0, -34], [16, -42], [20, -62], [34, -70], [62, -72], [62, -50], [36, -10], [-20, -10]];
   const E = [[-34, -18], [0, -23], [22, -27], [32, -34], [46, -36], [76, -36], [74, -14], [36, -4], [-20, -4]];
-  blob(B.map((p, i) => L(p[0], p[1], E[i][0], E[i][1]))); g.fillStyle = '#c9f2d0'; g.fill();
-  for (let i = 0; i < 5; i++) { const [x, y] = L(-40 + i * 11, -58 - i, -40 + i * 12, -44); limb('#0f8a80', 4.5, x, y, x - 3, y + 16 - i); }
-  blob(pts.map(([x, y]) => [x, y + .5])); g.strokeStyle = '#7fe8cf'; g.lineWidth = 2; g.stroke();
+  blob(B.map((p, i) => L(p[0], p[1], E[i][0], E[i][1]))); g.fillStyle = s.belly; g.fill();
+  for (let i = 0; i < 5; i++) { const [x, y] = L(-40 + i * 11, -58 - i, -40 + i * 12, -44); limb(s.stripe, 4.5, x, y, x - 3, y + 16 - i); }
+  blob(pts.map(([x, y]) => [x, y + .5])); g.strokeStyle = s.rim; g.lineWidth = 2; g.stroke();
   g.restore();
-  const [hx, hy] = L(0, 0, 14, 37);
   // mouth
   if (d.mouth > 0) { poly('#7a1838', 32 + hx, -73 + hy, 55 + hx, -78 + hy, 50 + hx, -62 + hy); for (let i = 0; i < 3; i++) poly('#fff', 38 + i * 5 + hx, -75 + hy - i, 42 + i * 5 + hx, -76 + hy - i, 40 + i * 5 + hx, -70 + hy); }
-  else { limb('#0c5f5a', 2.2, 34 + hx, -71 + hy, 44 + hx, -72 + hy, 53 + hx, -75 + hy); poly('#fff', 43 + hx, -72 + hy, 47 + hx, -73 + hy, 45 + hx, -68 + hy); }
-  disc('#0c5f5a', 51 + hx, -82 + hy, 1.5);
+  else { limb(s.line, 2.2, 34 + hx, -71 + hy, 44 + hx, -72 + hy, 53 + hx, -75 + hy); poly('#fff', 43 + hx, -72 + hy, 47 + hx, -73 + hy, 45 + hx, -68 + hy); }
+  disc(s.line, 51 + hx, -82 + hy, 1.5);
   if (dead) { limb('#2d1238', 2.6, 27 + hx, -86 + hy, 34 + hx, -79 + hy); limb('#2d1238', 2.6, 34 + hx, -86 + hy, 27 + hx, -79 + hy); }
-  else if (time % 3.4 < .12) limb('#0c5f5a', 2.5, 27 + hx, -82 + hy, 35 + hx, -82 + hy);
+  else if (time % 3.4 < .12) limb(s.line, 2.5, 27 + hx, -82 + hy, 35 + hx, -82 + hy);
   else { disc('#fff', 31 + hx, -82 + hy, 5.4); disc('#2d1238', 32.6 + hx, -82 + hy, 3); disc('#fff', 33.6 + hx, -83.4 + hy, 1); }
   leg(0, false);
+  if (slim) for (let i = 0; i < 3; i++) { const [x, y] = L(20, -46, 28, -23); limb(i % 2 ? s.main : s.accent, 5, x, y, x - 6 + i * 6, y + 15 - i * 2); }
   const [ax, ay] = L(20, -48, 28, -22), wave2 = Math.sin(run) * 2;
-  limb('#0f8a80', 5.5, ax, ay, ax + 9, ay + 6 + wave2, ax + 14, ay + 1 + wave2);
+  limb(s.stripe, 5.5, ax, ay, ax + 9, ay + 6 + wave2, ax + 14, ay + 1 + wave2);
+}
+function eye(s, x, y, dead) {
+  if (dead) { limb('#2d1238', 2.6, x - 3.5, y - 3.5, x + 3.5, y + 3.5); limb('#2d1238', 2.6, x + 3.5, y - 3.5, x - 3.5, y + 3.5); }
+  else if (time % 3.4 < .12) limb(s.line, 2.5, x - 4, y, x + 4, y);
+  else { disc('#fff', x, y, 4.8); disc('#2d1238', x + 1.4, y, 2.7); disc('#fff', x + 2.3, y - 1.2, .9); }
+}
+function fourLegs(s, d, run, air, dead) {
+  const c = d.crouch, trike = s === SPECIES.trike, sink = c * 14, open = d.mouth > 0;
+  const leg = (hip, ph, far) => {
+    const k = air ? (hip > 0 ? .8 : -.8) : Math.sin(run + ph), lift = air ? 5 : Math.max(0, Math.cos(run + ph)) * 8;
+    const col = far ? s.dark : s.main, x = hip + k * 11;
+    limb(col, 15, hip, -32 + sink, hip + k * 5 + 2, -18 + sink * .5 - lift * .5, x, -7 - lift);
+    limb('#fff1d6', 3, x + 4, -2 - lift, x + 7, -2 - lift);
+  };
+  leg(-20, Math.PI, true); leg(20, 0, true);
+  const wag = Math.sin(run * .5) * 4;
+  g.save(); g.translate(0, sink);
+  if (!trike) { // tail spikes, then two rows of back plates that fold down when ducking
+    for (const k of [0, 9]) poly('#fff1d6', -66 + k, -30 + wag, -78 + k, -48 + wag, -58 + k, -33 + wag);
+    const fold = 1 - c * .5;
+    for (const [col, off] of [['#b8472a', 6], [s.accent, 0]])
+      for (let i = 0; i < 6; i++) {
+        const x = -44 + i * 13 + off, y = [-40, -50, -57, -58, -53, -44][i], h = [15, 22, 29, 28, 21, 14][i] * fold;
+        poly(col, x - 8, y - h * .45, x, y - h, x + 8, y - h * .45, x + 5, y + 8, x - 5, y + 8);
+      }
+  }
+  const pts = trike
+    ? [[-74, -26 + wag], [-48, -44], [-24, -60], [4, -62], [26, -54], [34, -40], [26, -24], [0, -18], [-28, -20], [-48, -30]]
+    : [[-84, -30 + wag], [-52, -42], [-26, -60], [2, -62], [26, -48], [44, -44], [58, -40], [62, -32], [50, -26], [30, -26], [4, -16], [-26, -18], [-50, -30]];
+  blob(pts); g.fillStyle = s.main; g.fill();
+  g.save(); g.clip();
+  disc(s.belly, -2, -14, 44, 14);
+  for (let i = 0; i < 5; i++) trike ? disc(s.stripe, -40 + i * 13, -44 - (i % 2) * 8, 5, 4) : limb(s.stripe, 4.5, -42 + i * 14, -54, -44 + i * 14, -38);
+  blob(pts); g.strokeStyle = s.rim; g.lineWidth = 3; g.stroke();
   g.restore();
+  if (trike) {
+    g.save(); g.translate(c * 5, c * 12);
+    // The frill's knobs are gold until the one free crash is used up
+    const knob = d.shield ? '#ffd23f' : s.dark;
+    for (let i = 0; i < 6; i++) { const a = 1.75 + i * .52; disc(knob, 24 + Math.cos(a) * 20, -60 - Math.sin(a) * 24, 4.5); }
+    disc(s.dark, 24, -60, 20, 24); disc(s.accent, 25, -60, 15, 19); disc(s.main, 28, -58, 10, 14);
+    limb('#d9b98c', 6, 36, -64, 46, -75); poly('#fff1d6', 32, -66, 60, -86, 41, -61);
+    if (open) poly('#7a1838', 36, -44, 58, -42, 50, -32);
+    blob([[24, -62], [36, -68], [48, -62], [62, -50], [62, -38], [52, open ? -44 : -38], [38, open ? -40 : -34], [24, -40]]); g.fillStyle = s.main; g.fill();
+    poly('#fff1d6', 49, -59, 59, -68, 57, -53);
+    poly('#ffe0a3', 55, -52, 63, -46, 60, -36, 54, -41);
+    if (!open) limb(s.line, 2.2, 38, -42, 46, -41, 53, -42);
+    eye(s, 40, -55, dead);
+    g.restore();
+  } else {
+    if (open) poly('#7a1838', 48, -33, 62, -36, 58, -24);
+    else limb(s.line, 2.2, 46, -31, 57, -33);
+    disc(s.line, 57, -38, 1.3); eye(s, 46, -38, dead);
+  }
+  g.restore();
+  leg(-26, 0, false); leg(14, Math.PI, false);
 }
 function draw() {
   const S = scenery();
@@ -495,11 +612,37 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+// ---- Dinosaur picker ----
+$('pick').insertAdjacentHTML('beforeend', Object.entries(SPECIES).map(([k, v]) =>
+  `<label><input type="radio" name="dino" id="dino-${k}" value="${k}"><canvas width="240" height="160" aria-hidden="true"></canvas>${v.name}</label>`).join(''));
+function choose(k) {
+  pick = k; sp = SPECIES[k];
+  $('dino-' + k).checked = true;
+  $('perk').textContent = sp.perk;
+  try { localStorage.setItem('dino-pick', k); } catch {}
+  if (mode !== 'play' && mode !== 'paused') { charge = 0; d.shield = !!sp.shield; }
+}
+function portraits() {
+  const main = g, t = time; time = 1;
+  document.querySelectorAll('#pick canvas').forEach((c, i) => {
+    g = c.getContext('2d'); g.setTransform(1.5, 0, 0, 1.5, 124, 148);
+    const s = Object.values(SPECIES)[i];
+    figure(s, { crouch: 0, mouth: 0, shield: s.shield }, .7, false, false);
+  });
+  g = main; time = t;
+}
+$('pick').addEventListener('change', e => choose(e.target.value));
+
 // ---- Input ----
 const JUMP_KEYS = ['Space', 'ArrowUp', 'KeyW'], DUCK_KEYS = ['ArrowDown', 'KeyS'];
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; // let the button act
+  const side = { ArrowLeft: -1, ArrowRight: 1 }[e.code];
+  if (side && (mode === 'title' || mode === 'over')) {
+    const all = Object.keys(SPECIES);
+    e.preventDefault(); return choose(all[(all.indexOf(pick) + side + all.length) % all.length]);
+  }
   if (JUMP_KEYS.includes(e.code) || (e.code === 'Enter' && mode !== 'play')) { e.preventDefault(); if (!e.repeat) press(); }
   else if (DUCK_KEYS.includes(e.code)) { e.preventDefault(); d.down = true; }
   else if (e.repeat) return;
@@ -531,7 +674,7 @@ addEventListener('blur', away);
 document.addEventListener('visibilitychange', () => document.hidden && away());
 addEventListener('resize', resize);
 
-resize(); reset(); show(); requestAnimationFrame(frame);
+resize(); reset(); portraits(); choose(pick); show(); requestAnimationFrame(frame);
 }
 </script>
 </body>
