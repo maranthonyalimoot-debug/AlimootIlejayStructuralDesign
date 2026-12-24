@@ -422,5 +422,77 @@ const Draw = (() => {
   const slot = c => { c.setLineDash([12, 9]); shape(c, 'rgba(255,255,255,.14)', p => p.roundRect(-W / 2, -TANK_H, W, TANK_H, 7), 0); c.lineWidth = 5; c.strokeStyle = 'rgba(255,255,255,.7)'; c.stroke(); c.setLineDash([]); };
   const arrow = c => shape(c, '#fff', p => { p.moveTo(-16, -11); p.lineTo(4, -11); p.lineTo(4, -26); p.lineTo(32, 0); p.lineTo(4, 26); p.lineTo(4, 11); p.lineTo(-16, 11); p.closePath(); });
 
-  return { space, mars, rock, slot, arrow, LANDER_H, lander, moonscape, shadow, flag, TANK_COLORS, TANK_H, ENGINE_H, INK, height, rocket, astronaut, medal, hasPhoto, tank, engine, flame, star, balloon, cloud, sky, sun, island, circle, shape };
+  // ---- Mission 4 ----
+  const FLOOR = 124;
+  const outline = {
+    square: p => p.roundRect(-FLOOR / 2, -FLOOR / 2, FLOOR, FLOOR, 6),
+    triangle: p => { p.moveTo(-FLOOR / 2 - 14, 40); p.lineTo(0, -44); p.lineTo(FLOOR / 2 + 14, 40); p.closePath(); },
+    circle: p => p.arc(0, 0, 33, 0, 7),
+  };
+  // One building shape, centred on its middle.
+  function block(c, kind) {
+    if (kind === 'square') { // an open frame: posts, beams and a thin wall
+      shape(c, '#3f8cff', outline.square);
+      shape(c, '#d5e6ff', p => p.roundRect(-FLOOR / 2 + 13, -FLOOR / 2 + 13, FLOOR - 26, FLOOR - 26, 3), 3);
+      for (const x of [-1, 1]) for (const y of [-1, 1]) circle(c, x * (FLOOR / 2 - 6.5), y * (FLOOR / 2 - 6.5), 3.4, '#fff', 2);
+    } else if (kind === 'triangle') {
+      shape(c, '#ff5a4d', outline.triangle, 4);
+      shape(c, 'rgba(20,20,80,.15)', p => { p.moveTo(6, 36); p.lineTo(0, -36); p.lineTo(FLOOR / 2 + 6, 37); p.closePath(); }, 0);
+    } else {
+      circle(c, 0, 0, 33, '#ffc928', 4);
+      circle(c, 0, 0, 24, '#31407a', 3);
+      oval(c, -9, -9, 4, 8, 'rgba(255,255,255,.6)', 0, 0.7);
+    }
+  }
+  function cross(c) { // two braces, corner to corner
+    const e = FLOOR / 2 - 13;
+    c.lineCap = 'round';
+    for (const s of [-1, 1]) for (const [width, color] of [[15, INK], [8, '#ffc928']]) {
+      c.beginPath(); c.moveTo(-e, -e * s); c.lineTo(e, e * s); c.lineWidth = width; c.strokeStyle = color; c.stroke();
+    }
+    circle(c, 0, 0, 7, '#fff', 3);
+  }
+
+  // Stands on y = 0. o.lean holds the slope of each storey, lower first; the roof and window ride along unbent.
+  function house(c, o) {
+    const at = (i, draw) => {
+      const y = o.slots[i].y, bends = o.slots[i].shape === 'square';
+      c.save();
+      const [lower, upper] = o.lean, storey = y > FLOOR ? 1 : 0;
+      if (bends) { // slope this storey about its own floor, on top of the one below
+        c.translate(storey * lower * FLOOR, -storey * FLOOR);
+        c.transform(1, 0, storey ? -upper : -lower, 1, 0, 0);
+        c.translate(0, -FLOOR / 2);
+      } else c.translate(lower * FLOOR + upper * (Math.min(y, FLOOR * 2) - FLOOR), -y);
+      draw();
+      c.restore();
+    };
+    o.slots.forEach((slot, i) => {
+      if (i < o.built) at(i, () => {
+        const k = i === o.built - 1 && !o.braces ? o.squash : 0;
+        c.scale(1 + k * 0.1, 1 - k * 0.1);
+        block(c, slot.shape);
+        if (slot.shape === 'square' && o.braces > i) cross(c);
+        if (slot.shape === 'circle' && o.lit) { // Theo is home, with the light on
+          circle(c, 0, 0, 24, '#ffe9a0', 3);
+          c.save(); c.beginPath(); c.arc(0, 0, 23, 0, 7); c.clip();
+          if (hasPhoto()) c.drawImage(photo, -23, -23.7, 46, 47.4); else { c.scale(0.72, 0.72); theo(c, 'happy', o.time); }
+          c.restore();
+        }
+      });
+    });
+    // Dashed places still to fill. The one to fill now is brighter.
+    o.slots.forEach((slot, i) => {
+      if (i < o.built || slot.shape === 'circle' && o.built < 2 && i !== o.next) return;
+      at(i, () => {
+        const now = i === o.next;
+        c.setLineDash([13, 10]);
+        shape(c, now ? `rgba(255,255,255,${0.38 + 0.18 * Math.sin(o.time * 5)})` : 'rgba(255,255,255,.08)', outline[slot.shape], 0);
+        c.lineWidth = now ? 6 : 3; c.strokeStyle = now ? '#fff' : 'rgba(255,255,255,.5)'; c.stroke();
+        c.setLineDash([]);
+      });
+    });
+  }
+
+  return { FLOOR, block, house, space, mars, rock, slot, arrow, LANDER_H, lander, moonscape, shadow, flag, TANK_COLORS, TANK_H, ENGINE_H, INK, height, rocket, astronaut, medal, hasPhoto, tank, engine, flame, star, balloon, cloud, sky, sun, island, circle, shape };
 })();

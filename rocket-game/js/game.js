@@ -111,7 +111,7 @@
     hint('engine');
   }
 
-  const MISSIONS = { 2: Moon, 3: Mars }; // mission 1 lives in this file
+  const MISSIONS = { 2: Moon, 3: Mars, 4: House }; // mission 1 lives in this file
   const tools = {
     tell, setPhase, confetti: () => confetti(),
     phase: () => phase, since: () => since, view: () => ({ W, H }),
@@ -231,7 +231,7 @@
       vy: 120 + Math.random() * 60, seed: Math.random() * 7, color: Math.floor(Math.random() * 3), r: 36 });
   }
 
-  const engineOn = () => phase === 'cruise' || phase === 'fly' && sim.fuel > 0;
+  const engineOn = () => ['cruise', 'quake', 'quake2'].includes(phase) || phase === 'fly' && sim.fuel > 0;
 
   // ---- Layout and drawing ------------------------------------------------
   let base = 0, padY = 0, centre = 0, size = 1;
@@ -239,7 +239,7 @@
     const box = phase === 'build' ? $('stage').getBoundingClientRect() : { width: W, height: H };
     const finale = phase === 'arrive' || phase === 'done';
     const need = Draw.height(rocket) + (phase === 'float' ? 210 : 90);
-    const target = { padY: phase === 'title' ? box.height * 0.68 : box.height - (phase === 'build' ? 46 : 84), centre: box.width / 2 };
+    const target = { padY: phase === 'title' ? box.height * (W < 600 && H > W ? 0.57 : 0.68) : box.height - (phase === 'build' ? 46 : 84), centre: box.width / 2 };
     const fit = finale ? Math.min(1.35, H * 0.4 / Draw.height(rocket)) // leave room for the star
       : Math.min(1.35, (target.padY - (phase === 'title' ? box.height * 0.3 : 0)) / Math.max(need, 330));
     const k = area ? ease : 1;
@@ -385,8 +385,12 @@
   $('play').addEventListener('click', () => play(1));
   $('playmoon').addEventListener('click', () => play(2));
   $('playmars').addEventListener('click', () => play(3));
+  $('playhouse').addEventListener('click', () => play(4));
+  for (const kind of ['square', 'triangle', 'circle']) press($('shape-' + kind), () => House.pick(kind));
+  press($('shape-brace'), () => House.brace());
+  canvas.addEventListener('pointerdown', () => { if (mission === 4) House.brace(); }); // tapping the house works too
   $('again').addEventListener('click', () => play(mission));
-  $('next').addEventListener('click', () => play(mission % 3 + 1));
+  $('next').addEventListener('click', () => play(mission % 4 + 1));
 
   // Mission 3: the rocket goes wherever a finger is.
   for (const type of ['pointerdown', 'pointermove']) canvas.addEventListener(type, e => {
