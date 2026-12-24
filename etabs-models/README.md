@@ -45,10 +45,20 @@ Thirteen reinforced concrete buildings as ETABS text files. `RES-04`, `RES-05`, 
 
 ## Load combinations
 
-- `U`: gravity. `EA`, `EB`: static earthquake with 5% eccentricity and 30% orthogonal, including Ev = 0.22D. `RSA`, `RSB`: response spectrum. `WA`, `WB`: wind.
+- `U`: gravity. `EQA`, `EQB`: static earthquake with 5% eccentricity and 30% orthogonal, including Ev = 0.22D. `EQSA`, `EQSB`: response spectrum. `WA`, `WB`: wind.
 - `SVC`: service, for footings. `DRIFT`: inelastic drift (0.7R times elastic) from the `Seismic (Drift)` patterns, to compare with 0.020 h, or 0.025 h where T is under 0.7 s.
 - The combination 1.2D + 1.6Lr + 0.5W is not included.
 - `SPECX` and `SPECY` are scaled to the static base shear using the OpenSees results. Rescale them after the ETABS run.
+
+## Sample forces, without ETABS
+
+`python3 forces.py` writes a folder `forces/NAME/` for each model (about 420 MB for all, so it is not stored here). The layout follows the ETABS "Database Tables to Text" export, in kN and m:
+
+1. `NAME-1-model.e2k`: the model.
+2. `NAME-2-forces.e2k`: design forces of beams, columns and wall piers, beam forces per load case, slab loads, insertion points and end offsets.
+3. `NAME-3-reactions-service.e2k` and `NAME-4-reactions-ultimate.e2k`: base reactions.
+
+The numbers are calculated in OpenSees from the model file. They are **not ETABS results**; the header of each file says so. They are linear, without P-delta or live load reduction. The response spectrum combinations `EQSA` and `EQSB` are left out. A wind combination is listed only if it passes the other combinations by 5% in some member. Wind is ASCE 7-10 on flat vertical faces. Beams inside walls are not listed. Every run checks that the base forces match the applied loads.
 
 ## Check
 

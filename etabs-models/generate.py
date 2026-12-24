@@ -282,8 +282,8 @@ def combos(winds):
                 for a in (1, -1):
                     for b in (.3, -.3):
                         i += 1
-                        out.append((f'E{tag}{i:02d}', {**base, f'EQ{main}{e}': a, f'EQ{orth}1': b}, 1))
-        for m, t in (('X', 'Y'), ('Y', 'X')): out.append((f'RS{tag}-{m}', {**base, f'SPEC{m}': 1, f'SPEC{t}': .3}, 1))
+                        out.append((f'EQ{tag}{i:02d}', {**base, f'EQ{main}{e}': a, f'EQ{orth}1': b}, 1))
+        for m, t in (('X', 'Y'), ('Y', 'X')): out.append((f'EQS{tag}-{m}', {**base, f'SPEC{m}': 1, f'SPEC{t}': .3}, 1))
     for q in winds:
         for a in (1, -1):
             out.append((f'WA-{q}{sg(a)}', {**D(1.2), **f1, 'LROOF': .5, q: a}, 1)); out.append((f'WB-{q}{sg(a)}', {**D(.9), q: a}, 1))

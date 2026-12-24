@@ -58,7 +58,7 @@ def read(path):
 
 class An:
     def __init__(s, m):
-        s.m = m
+        s.m = m; s.wind = {}                                            # wind cases are added by forces.py
         s.z = {'BASE': 0.0}
         z = 0
         for n, h in m['st']: z += h; s.z[n] = z
@@ -253,16 +253,16 @@ class An:
                 M += ma * (v[0] ** 2 + v[1] ** 2) + s.jm[d] * v[2] ** 2
             s.modes.append((g[0] ** 2 / M / Mt, g[1] ** 2 / M / Mt, g[2] ** 2 / M / sum(s.jm.values())))
         s.seismic()
-        s.F, s.D, s.R, s.P = {}, {}, {}, {}
-        s.run(CASES + list(s.eq))
+        s.F, s.D, s.R, s.P, s.PF, s.RN = {}, {}, {}, {}, {}, {}
+        s.run(CASES + list(s.eq) + list(s.wind))
         if s.shell:                                                     # dual system: frame alone under 25% of the base shear
             s.model(False); s.run(list(s.eq), .25)
 
     def run(s, cases, k25=0):
         for i, c in enumerate(cases):
             ops.wipeAnalysis(); ops.reset(); ops.timeSeries('Linear', i + 1); ops.pattern('Plain', i + 1, i + 1)
-            if c in s.eq:
-                for d, (fx, fy, mz) in s.eq[c].items(): ops.load(s.mn[d], *[v * (k25 or 1) for v in (fx, fy, 0, 0, 0, mz)])
+            if c in s.eq or c in s.wind:
+                for d, (fx, fy, mz) in (s.eq.get(c) or s.wind[c]).items(): ops.load(s.mn[d], *[v * (k25 or 1) for v in (fx, fy, 0, 0, 0, mz)])
             else:
                 if c == 'DL':
                     for n, w in s.pl.items(): ops.load(n, 0, 0, -w, 0, 0, 0)
@@ -285,11 +285,31 @@ class An:
                             for j, n in enumerate((a, b)):
                                 r = f[6 * j:6 * j + 6]; T += (r[2], r[0] * u[0] + r[1] * u[1], r[2] * (np.array(s.xy[n]) @ u - o) + r[3] * u[1] - r[4] * u[0])
                     s.P[c][key] = T
+                    s.PF[c, key] = s.section(c, key, panels, u)
             s.F['25' * bool(k25) + c] = {n: np.array(ops.eleResponse(n, 'localForce')) for n in s.el}
             if not k25: s.D[c] = {n: np.array(ops.nodeDisp(n)) for n in s.node.values()}
             ops.reactions()
-            if not k25: s.R[c] = sum(np.array(ops.nodeReaction(n)) for (st, p), n in s.node.items() if st == 'BASE')
+            if not k25:
+                s.RN[c] = {p: np.array(ops.nodeReaction(n)) for (st, p), n in s.node.items() if st == 'BASE'}; s.R[c] = sum(s.RN[c].values())
             ops.remove('loadPattern', i + 1); ops.remove('timeSeries', i + 1); ops.setTime(0)
+
+    def section(s, c, key, panels, u):
+        """Pier forces (bottom, top) as ETABS reports them: P, V2, V3, T, M2, M3; axis 2 along the wall, tension positive."""
+        ends = [x for w in panels for x in (w[1], w[2])]; o = u * (min(e @ u for e in ends) + max(e @ u for e in ends)) / 2 + ends[0] - u * (ends[0] @ u)
+        a2, a3 = np.array([*u, 0]), np.array([-u[1], u[0], 0]); out = []
+        for top in (0, 1):
+            F, M = np.zeros(3), np.zeros(3)
+            for w in panels:
+                nx = len(w[3])
+                for i, (e, _, _) in enumerate(w[3]):
+                    f = np.array(ops.eleForce(e + nx * top))
+                    for j, n in ((3, w[5][i]), (2, w[5][i + 1])) if top else ((0, w[4][i]), (1, w[4][i + 1])):
+                        r = f[6 * j:6 * j + 6] * (1 if top else -1); F += r[:3]; M += r[3:] + np.cross([*(np.array(s.xy[n]) - o), 0], r[:3])
+            if c == 'DL':                                               # weight is lumped at the floors: put it back along the storey
+                for w in panels:
+                    mat, t = s.m['wt'][s.m['wa'][w[0], key[1]]['sec']]; F[2] += (1 if top else -1) * s.m['mat'][mat]['WEIGHTPERVOLUME'] * t * np.linalg.norm(w[2] - w[1]) * s.h[key[1]] / 2
+            out.append([F[2], F @ a2, F @ a3, M[2], -M @ a2, M @ a3])
+        return np.array(out)
 
     def seismic(s):
         e = next(iter(s.m['seis'].values())); Ca, Cv = s.m['spec']
