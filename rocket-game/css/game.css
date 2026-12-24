@@ -35,6 +35,8 @@ h1 { margin: 0; font-size: clamp(52px, 14vw, 104px); font-weight: 800; line-heig
 .choose { display: flex; justify-content: center; gap: 26px; }
 .choose .big { width: clamp(116px, 30vw, 156px); aspect-ratio: 1; }
 .big svg { width: 66%; }
+#title .choose { gap: 16px; }
+#title .big { width: clamp(92px, 27vw, 150px); }
 #finish { position: fixed; left: 0; right: 0; bottom: 7vh; pointer-events: none; }
 #finish .big { pointer-events: auto; width: 120px; }
 #act { position: fixed; right: 20px; bottom: 28px; width: clamp(116px, 32vw, 150px); aspect-ratio: 1; }
@@ -42,7 +44,7 @@ h1 { margin: 0; font-size: clamp(52px, 14vw, 104px); font-weight: 800; line-heig
 /* Which controls show in each phase */
 body:not([data-phase=title]) #title, body:not([data-phase=done]) #finish,
 body:not([data-phase=descend], [data-phase=walk]) #act, body[data-phase=walk] .slow, body:not([data-phase=walk]) .jump,
-body[data-mission="1"] .to-star, body[data-mission="2"] .to-moon,
+body:not([data-mission="3"]) .to-star, body:not([data-mission="1"]) .to-moon, body:not([data-mission="2"]) .to-mars,
 body:not([data-phase=build]) #launch, body[data-phase=title] #caption, body[data-phase=title] #mute { display: none; }
 body:not([data-phase=build]) #shelf { position: absolute; left: 0; right: 0; bottom: 0; transform: translateY(110%); visibility: hidden; transition: transform .45s ease, visibility 0s .45s; }
 
@@ -59,7 +61,9 @@ body:not([data-phase=build]) #shelf { position: absolute; left: 0; right: 0; bot
 @media (orientation: landscape) and (max-height: 620px) {
   #title { padding-top: 5vh; }
   #title .choose, #finish { position: fixed; left: auto; right: 5vw; bottom: 10vh; gap: 18px; }
-  #title .big, #finish .big { width: 104px; }
+  #title .choose { gap: 12px; }
+  #title .big { width: 84px; }
+  #finish .big { width: 104px; }
   #act { width: 112px; }
 }
 @media (prefers-reduced-motion: reduce) {

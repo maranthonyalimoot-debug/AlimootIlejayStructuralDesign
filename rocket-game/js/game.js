@@ -111,7 +111,8 @@
     hint('engine');
   }
 
-  const moonTools = {
+  const MISSIONS = { 2: Moon, 3: Mars }; // mission 1 lives in this file
+  const tools = {
     tell, setPhase, confetti: () => confetti(),
     phase: () => phase, since: () => since, view: () => ({ W, H }),
     hintAct: on => $('act').classList.toggle('hint', on),
@@ -123,7 +124,8 @@
     document.body.dataset.mission = which;
     if (which === 1) return reset();
     alt = 0; sim = null; chute = 0; bits = []; floaters = [];
-    Moon.start(moonTools);
+    Sound.engine(which === 3); // the trip to Mars starts with the engine on
+    MISSIONS[which].start(tools);
   }
 
   // ---- Each frame --------------------------------------------------------
@@ -197,7 +199,7 @@
     }
     if (phase === 'done' && Math.random() < dt * 9) confetti(true);
 
-    if (mission === 2) Moon.update(dt);
+    if (phase !== 'title') MISSIONS[mission]?.update(dt);
 
     for (const f of floaters) { f.y += f.vy * dt; f.x += Math.sin(time * 2 + f.seed) * 16 * dt; }
     floaters = floaters.filter(f => f.y < H + 90);
@@ -229,6 +231,8 @@
       vy: 120 + Math.random() * 60, seed: Math.random() * 7, color: Math.floor(Math.random() * 3), r: 36 });
   }
 
+  const engineOn = () => phase === 'cruise' || phase === 'fly' && sim.fuel > 0;
+
   // ---- Layout and drawing ------------------------------------------------
   let base = 0, padY = 0, centre = 0, size = 1;
   function layout(ease) {
@@ -251,8 +255,8 @@
   }
 
   function render() {
-    if (mission === 2 && phase !== 'title') {
-      Moon.render(c, time, calm.matches);
+    if (MISSIONS[mission] && phase !== 'title') {
+      MISSIONS[mission].render(c, time, calm.matches);
       for (const b of bits) bit(b, 0, 0);
       return;
     }
@@ -380,8 +384,17 @@
   // These two wait for the finger to lift, because iOS only allows sound after a full tap.
   $('play').addEventListener('click', () => play(1));
   $('playmoon').addEventListener('click', () => play(2));
+  $('playmars').addEventListener('click', () => play(3));
   $('again').addEventListener('click', () => play(mission));
-  $('next').addEventListener('click', () => play(3 - mission));
+  $('next').addEventListener('click', () => play(mission % 3 + 1));
+
+  // Mission 3: the rocket goes wherever a finger is.
+  for (const type of ['pointerdown', 'pointermove']) canvas.addEventListener(type, e => {
+    if (mission === 3 && (e.buttons || e.pointerType === 'touch')) Mars.steer(e.clientX);
+  });
+  addEventListener('keydown', e => {
+    if (mission === 3 && phase === 'cruise' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); Mars.nudge(e.key === 'ArrowLeft' ? -1 : 1); }
+  });
 
   // Mission 2 has one control, held down. Track every finger, so a resting palm
   // or a second hand doesn't cut the engine.
@@ -400,7 +413,7 @@
     const on = $('mute').getAttribute('aria-pressed') !== 'true';
     $('mute').setAttribute('aria-pressed', on);
     Sound.set(on);
-    if (on && phase === 'fly' && sim.fuel > 0) Sound.engine(true);
+    if (on && engineOn()) Sound.engine(true);
   });
 
   function pop(f) {
@@ -431,7 +444,7 @@
   document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) Sound.engine(false);
-    else if (phase === 'fly' && sim.fuel > 0) Sound.engine(true);
+    else if (engineOn()) Sound.engine(true);
   });
 
   addEventListener('resize', resize);

@@ -379,5 +379,48 @@ const Draw = (() => {
     }
   }
 
-  return { LANDER_H, lander, moonscape, shadow, flag, TANK_COLORS, TANK_H, ENGINE_H, INK, height, rocket, astronaut, medal, hasPhoto, tank, engine, flame, star, balloon, cloud, sky, sun, island, circle, shape };
+  // ---- Mission 3 ----
+  // Stars stream past; nearer ones are bigger and faster.
+  function space(c, w, h, moved) {
+    const g = c.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#171443'); g.addColorStop(1, '#3f2a80');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#fff';
+    for (let n = 0; n < 90; n++) {
+      const near = n % 3, y = (n * 131.7 + moved * (40 + near * 70)) % (h + 20) - 10;
+      c.globalAlpha = 0.35 + near * 0.25;
+      c.beginPath(); c.roundRect((n * 197.3) % w, y, 1.6 + near, moved ? 2 + near * 5 : 1.6 + near, 2); c.fill();
+    }
+    c.globalAlpha = 1;
+  }
+
+  function mars(c, x, y, r) {
+    circle(c, x, y, r * 1.14, 'rgba(255,150,90,.25)');
+    c.save(); c.beginPath(); c.arc(x, y, r, 0, 7); c.clip();
+    c.fillStyle = '#ee7b42'; c.fillRect(x - r, y - r, r * 2, r * 2);
+    oval(c, x - r * 0.3, y - r * 0.32, r * 0.5, r * 0.2, '#d05c2c', 0, -0.15);
+    oval(c, x + r * 0.42, y + r * 0.05, r * 0.42, r * 0.17, '#d05c2c', 0, 0.2);
+    oval(c, x - r * 0.35, y + r * 0.42, r * 0.36, r * 0.15, '#f79a62', 0, 0.1);
+    for (const [a, b, q] of [[-0.55, 0.08, 0.13], [0.2, 0.55, 0.16], [0.15, -0.45, 0.1]]) {
+      circle(c, x + r * a, y + r * b, r * q, '#c04f24');
+      circle(c, x + r * (a + 0.02), y + r * (b + 0.03), r * q * 0.76, '#d9683a');
+    }
+    oval(c, x, y - r * 0.98, r * 0.5, r * 0.18, '#fff6ee');
+    oval(c, x + r * 0.95, y + r * 0.35, r * 0.65, r * 1.25, 'rgba(70,15,60,.28)');
+    c.restore();
+    c.beginPath(); c.arc(x, y, r, 0, 7); c.lineWidth = Math.max(2, r * 0.045); c.strokeStyle = INK; c.stroke();
+  }
+
+  function rock(c, r) {
+    shape(c, '#9a8fa8', p => {
+      [1, 0.86, 1.02, 0.88, 0.98, 0.84, 1.03, 0.9].forEach((q, i) => p.lineTo(Math.cos(i * Math.PI / 4) * r * q, Math.sin(i * Math.PI / 4) * r * q));
+      p.closePath();
+    });
+    for (const [a, b, q] of [[-0.35, -0.3, 0.24], [0.35, 0.1, 0.3], [-0.2, 0.45, 0.17]]) circle(c, r * a, r * b, r * q, '#776c88');
+  }
+
+  const slot = c => { c.setLineDash([12, 9]); shape(c, 'rgba(255,255,255,.14)', p => p.roundRect(-W / 2, -TANK_H, W, TANK_H, 7), 0); c.lineWidth = 5; c.strokeStyle = 'rgba(255,255,255,.7)'; c.stroke(); c.setLineDash([]); };
+  const arrow = c => shape(c, '#fff', p => { p.moveTo(-16, -11); p.lineTo(4, -11); p.lineTo(4, -26); p.lineTo(32, 0); p.lineTo(4, 26); p.lineTo(4, 11); p.lineTo(-16, 11); p.closePath(); });
+
+  return { space, mars, rock, slot, arrow, LANDER_H, lander, moonscape, shadow, flag, TANK_COLORS, TANK_H, ENGINE_H, INK, height, rocket, astronaut, medal, hasPhoto, tank, engine, flame, star, balloon, cloud, sky, sun, island, circle, shape };
 })();
