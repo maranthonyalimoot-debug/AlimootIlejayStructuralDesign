@@ -48,7 +48,32 @@
     return s;
   }
 
-  const api = { ENGINES, MAX_TANKS, GOAL, create, step, weight, fly };
+  // ---- The Moon ----
+  const MOON_G = 1.62;      // real lunar gravity, a sixth of Earth's
+  const LANDER_START = 70;  // metres up
+  const SAFE_SPEED = 6.5;   // m/s, anything faster bounces
+  const HOVER_SPEED = 5;    // holding the button settles at this gentle fall
+  const PUSH = 5;           // m/s of slowing for each second of engine
+
+  const createLander = () => ({ alt: LANDER_START, v: -7, landed: false });
+
+  // Returns 'bounce' or 'landed' when the lander touches down, otherwise null.
+  // The engine only slows the fall, so a child who never lets go still arrives.
+  // Each bounce loses speed, so a child who never presses arrives too.
+  function stepLander(s, burning, dt) {
+    if (s.landed) return null;
+    if (burning && s.v < -HOVER_SPEED) s.v = Math.min(-HOVER_SPEED, s.v + PUSH * dt);
+    else if (!burning || s.v > -HOVER_SPEED) s.v -= MOON_G * dt;
+    s.alt += s.v * dt;
+    if (s.alt > 0) return null;
+    s.alt = 0;
+    if (s.v < -SAFE_SPEED) { s.v *= -0.5; return 'bounce'; }
+    s.v = 0;
+    s.landed = true;
+    return 'landed';
+  }
+
+  const api = { ENGINES, MAX_TANKS, GOAL, create, step, weight, fly, LANDER_START, SAFE_SPEED, createLander, stepLander };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Physics = api;
 })(globalThis);

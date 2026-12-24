@@ -18,8 +18,8 @@ canvas#scene { position: fixed; inset: 0; width: 100%; height: 100%; }
 #mute svg { width: 28px; }
 #mute[aria-pressed=true] #slash, #mute[aria-pressed=false] #waves { display: none; }
 
-#launch, #play, #again { border-radius: 50%; background: var(--red); box-shadow: 0 9px 0 #b02515, inset 0 6px 0 #ff7a66; display: grid; place-items: center; }
-#launch:active, #play:active, #again:active { transform: translateY(6px); box-shadow: 0 3px 0 #b02515, inset 0 6px 0 #ff7a66; }
+#launch, .big { border-radius: 50%; background: var(--red); box-shadow: 0 9px 0 #b02515, inset 0 6px 0 #ff7a66; display: grid; place-items: center; }
+#launch:active, .big:active { transform: translateY(6px); box-shadow: 0 3px 0 #b02515, inset 0 6px 0 #ff7a66; }
 #launch { position: absolute; right: 14px; bottom: 24px; width: clamp(92px, 25vw, 132px); aspect-ratio: 1; }
 #launch svg { width: 72%; }
 
@@ -32,12 +32,17 @@ canvas#scene { position: fixed; inset: 0; width: 100%; height: 100%; }
 
 #title { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 9vh 16px 8vh; }
 h1 { margin: 0; font-size: clamp(52px, 14vw, 104px); font-weight: 800; line-height: .95; text-align: center; color: #fff; paint-order: stroke; -webkit-text-stroke: 14px var(--ink); }
-#play { width: clamp(120px, 30vw, 160px); aspect-ratio: 1; }
-#play svg, #again svg { width: 62%; }
-#again { position: fixed; left: 50%; bottom: 7vh; margin-left: -66px; width: 132px; height: 132px; }
+.choose { display: flex; justify-content: center; gap: 26px; }
+.choose .big { width: clamp(116px, 30vw, 156px); aspect-ratio: 1; }
+.big svg { width: 66%; }
+#finish { position: fixed; left: 0; right: 0; bottom: 7vh; pointer-events: none; }
+#finish .big { pointer-events: auto; width: 120px; }
+#act { position: fixed; right: 20px; bottom: 28px; width: clamp(116px, 32vw, 150px); aspect-ratio: 1; }
 
 /* Which controls show in each phase */
-body:not([data-phase=title]) #title, body:not([data-phase=done]) #again,
+body:not([data-phase=title]) #title, body:not([data-phase=done]) #finish,
+body:not([data-phase=descend], [data-phase=walk]) #act, body[data-phase=walk] .slow, body:not([data-phase=walk]) .jump,
+body[data-mission="1"] .to-star, body[data-mission="2"] .to-moon,
 body:not([data-phase=build]) #launch, body[data-phase=title] #caption, body[data-phase=title] #mute { display: none; }
 body:not([data-phase=build]) #shelf { position: absolute; left: 0; right: 0; bottom: 0; transform: translateY(110%); visibility: hidden; transition: transform .45s ease, visibility 0s .45s; }
 
@@ -53,7 +58,9 @@ body:not([data-phase=build]) #shelf { position: absolute; left: 0; right: 0; bot
 }
 @media (orientation: landscape) and (max-height: 620px) {
   #title { padding-top: 5vh; }
-  #play, #again { position: fixed; left: auto; right: 9vw; bottom: 12vh; margin: 0; width: 120px; height: 120px; }
+  #title .choose, #finish { position: fixed; left: auto; right: 5vw; bottom: 10vh; gap: 18px; }
+  #title .big, #finish .big { width: 104px; }
+  #act { width: 112px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hint { animation: none; outline: 6px solid #fff; }

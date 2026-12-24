@@ -141,13 +141,14 @@ const Draw = (() => {
   }
 
   // mood null means nobody is inside.
-  function cabin(c, mood, time) {
+  function cabin(c, mood, time, empty) {
     body(c, CABIN_H, '#fbfcff', 7);
     c.save(); c.beginPath(); c.roundRect(-36, -84, 72, 74, 25); c.clip();
     c.fillStyle = '#31407a'; c.fillRect(-36, -84, 72, 74);
-    if (hasPhoto()) c.drawImage(photo, -36, -84, 72, 74);
+    const framed = hasPhoto() && !empty;
+    if (framed) c.drawImage(photo, -36, -84, 72, 74);
     else TANK_COLORS.forEach((fill, i) => circle(c, -14 + i * 14, -74, 3, fill));
-    if (hasPhoto()) { /* the photo fills the window */ } else if (mood) {
+    if (framed) { /* the photo fills the window */ } else if (mood && !empty) {
       shape(c, '#fbfcff', p => p.roundRect(-32, -22, 64, 40, 14), 3);
       c.translate(0, -45); theo(c, mood, time);
     } else shape(c, '#5a6bb0', p => p.roundRect(-20, -46, 40, 60, 12), 3); // empty seat
@@ -323,5 +324,60 @@ const Draw = (() => {
     for (let i = 0; i < 5; i++) shape(c, '#ffd23f', p => { const x = cx - 84 + i * 38; p.moveTo(x, y + 18); p.lineTo(x + 10, y + 2); p.lineTo(x + 22, y + 2); p.lineTo(x + 12, y + 18); p.closePath(); }, 0);
   }
 
-  return { TANK_COLORS, TANK_H, ENGINE_H, INK, height, rocket, astronaut, medal, hasPhoto, tank, engine, flame, star, balloon, cloud, sky, sun, island, circle, shape };
+  // ---- Mission 2 ----
+  const LANDER_H = 62 + BAND_H + CABIN_H + NOSE_H;
+  // The same cabin on a gold landing stage. Its feet stand on y = 0.
+  function lander(c, o) {
+    if (o.burning) { c.save(); c.translate(0, -8); c.scale(0.9, 0.62); flame(c, 0, o.time); c.restore(); }
+    for (const s of [-1, 1]) {
+      c.lineCap = 'round';
+      for (const [width, color] of [[11, INK], [5, '#c7d0e4']]) {
+        c.beginPath(); c.moveTo(s * 40, -52); c.lineTo(s * 76, -6); c.moveTo(s * 40, -26); c.lineTo(s * 64, -21);
+        c.lineWidth = width; c.strokeStyle = color; c.stroke();
+      }
+      shape(c, '#c7d0e4', p => p.roundRect(s * 78 - 17, -8, 34, 9, 4), 3);
+    }
+    c.save(); c.translate(0, -6); bell(c, 0, 38, 20); c.restore();
+    shape(c, '#f2b632', p => p.roundRect(-46, -62, 92, 40, 6));
+    c.save(); c.beginPath(); c.roundRect(-44, -60, 88, 36, 5); c.clip(); // crinkled gold foil
+    ['#ffd968', '#d9951c', '#ffe794', '#c98514', '#ffd968'].forEach((fill, i) => shape(c, fill, p => {
+      const x = -44 + i * 19; p.moveTo(x, -60); p.lineTo(x + 15, -60); p.lineTo(x + 6, -42); p.lineTo(x + 17, -24); p.lineTo(x + 3, -24); p.lineTo(x - 3, -44); p.closePath();
+    }, 0));
+    c.restore();
+    c.save(); c.translate(0, -62); band(c); c.translate(0, -BAND_H); cabin(c, o.mood, o.time, o.empty); c.restore();
+  }
+
+  const shadow = (c, x, y, r) => oval(c, x, y, Math.max(1, r), Math.max(1, r * 0.14), 'rgba(40,44,90,.35)');
+
+  function flag(c) {
+    shape(c, '#c7d0e4', p => p.roundRect(-3, -118, 6, 118, 3), 2.5);
+    shape(c, '#3f8cff', p => { p.moveTo(3, -114); p.quadraticCurveTo(26, -122, 46, -112); p.quadraticCurveTo(60, -106, 70, -110); p.lineTo(70, -68); p.quadraticCurveTo(58, -64, 46, -70); p.quadraticCurveTo(26, -80, 3, -72); p.closePath(); }, 3);
+    c.save(); c.translate(36, -93); star(c, 14, '#ffd23f'); c.restore();
+  }
+
+  function moonscape(c, w, h, y) {
+    sky(c, w, h, 1);
+    const r = Math.min(62, w * 0.13, h * 0.13), ex = w * 0.17, ey = Math.max(h * 0.24, r + 60);
+    circle(c, ex, ey, r * 1.18, 'rgba(120,200,255,.22)'); // home, far away
+    c.save(); c.beginPath(); c.arc(ex, ey, r, 0, 7); c.clip();
+    c.fillStyle = '#2f8fe8'; c.fillRect(ex - r, ey - r, r * 2, r * 2);
+    oval(c, ex - r * 0.4, ey - r * 0.35, r * 0.42, r * 0.3, '#4fc46a', 0, 0.5);
+    oval(c, ex + r * 0.35, ey + r * 0.1, r * 0.3, r * 0.46, '#4fc46a', 0, -0.3);
+    oval(c, ex - r * 0.35, ey + r * 0.6, r * 0.3, r * 0.16, '#4fc46a');
+    oval(c, ex, ey - r * 0.02, r * 0.7, r * 0.09, 'rgba(255,255,255,.85)', 0, -0.2);
+    oval(c, ex + r * 0.1, ey - r * 0.95, r * 0.6, r * 0.2, '#fff');
+    oval(c, ex + r * 0.95, ey + r * 0.4, r * 0.7, r * 1.2, 'rgba(15,20,80,.35)');
+    c.restore();
+    shape(c, '#7f86b5', p => { p.moveTo(-10, h); p.lineTo(-10, y - 30); p.bezierCurveTo(w * 0.15, y - 95, w * 0.25, y - 60, w * 0.4, y - 34); p.bezierCurveTo(w * 0.6, y - 60, w * 0.75, y - 110, w + 10, y - 46); p.lineTo(w + 10, h); }, 0);
+    const g = c.createLinearGradient(0, y - 30, 0, h);
+    g.addColorStop(0, '#e9eaf4'); g.addColorStop(1, '#b3b8d3');
+    shape(c, g, p => { p.moveTo(-10, h + 10); p.lineTo(-10, y - 8); p.quadraticCurveTo(w / 2, y - 34, w + 10, y - 6); p.lineTo(w + 10, h + 10); }, 0);
+    for (const [a, b, size] of [[0.1, 0.35, 34], [0.42, 0.62, 46], [0.8, 0.3, 28], [0.95, 0.75, 44], [0.16, 0.88, 40], [0.64, 0.9, 26]]) {
+      const x = w * a, cy = y + (h - y) * b;
+      oval(c, x, cy, size, size * 0.3, '#9298bd');
+      oval(c, x + 2, cy + size * 0.07, size * 0.86, size * 0.21, '#a7adcb');
+    }
+  }
+
+  return { LANDER_H, lander, moonscape, shadow, flag, TANK_COLORS, TANK_H, ENGINE_H, INK, height, rocket, astronaut, medal, hasPhoto, tank, engine, flame, star, balloon, cloud, sky, sun, island, circle, shape };
 })();

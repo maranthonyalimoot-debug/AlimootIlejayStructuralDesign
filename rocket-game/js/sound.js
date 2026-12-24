@@ -59,6 +59,7 @@ const Sound = (() => {
     off: () => tone(500, 0.16, 'triangle', 220),
     beep: last => tone(last ? 880 : 440, last ? 0.5 : 0.2),
     slump: () => tone(330, 0.8, 'sawtooth', 90, 0, 0.07),
+    boing: () => tone(180, 0.45, 'sine', 620, 0, 0.22),
     giggle: () => [0, 1, 2, 3].forEach(i => tone(900 + (i % 2) * 250, 0.08, 'sine', 1150, i * 0.09)),
     fanfare: () => [0, 2, 3, 5, 3, 5].forEach((n, i) => tone(scale[n], 0.3, 'triangle', scale[n], i * 0.16)),
   };

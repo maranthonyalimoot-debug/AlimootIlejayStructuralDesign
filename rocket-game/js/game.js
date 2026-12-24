@@ -8,7 +8,7 @@
   const CHEERS = ['Hooray! Theo reached the star!', 'You did it! Great rocket!', 'Wow! Theo hugs the star!'];
 
   const rocket = { engine: null, tanks: [] };
-  let phase = 'title', sim = null, alt = 0, cam = 0, time = 0, since = 0;
+  let mission = 1, phase = 'title', sim = null, alt = 0, cam = 0, time = 0, since = 0;
   let mood = 'ok', squash = 0, hop = 0, chute = 0, countdown = 3, fallFrom = 0;
   let popped = 0, wins = 0, spawnIn = 0, hintIn = 0, arrived = false;
   let floaters = [], bits = [];
@@ -111,6 +111,21 @@
     hint('engine');
   }
 
+  const moonTools = {
+    tell, setPhase, confetti: () => confetti(),
+    phase: () => phase, since: () => since, view: () => ({ W, H }),
+    hintAct: on => $('act').classList.toggle('hint', on),
+    burst, puff: (x, y) => bits.push({ x, y, vx: (Math.random() - 0.5) * 300, vy: -Math.random() * 50, g: 30, r: 8 + Math.random() * 14, life: 0.9, max: 0.9, fill: '#dfe1ee' }),
+  };
+  function play(which) {
+    Sound.unlock();
+    mission = which;
+    document.body.dataset.mission = which;
+    if (which === 1) return reset();
+    alt = 0; sim = null; chute = 0; bits = []; floaters = [];
+    Moon.start(moonTools);
+  }
+
   // ---- Each frame --------------------------------------------------------
   function update(dt) {
     time += dt; since += dt;
@@ -182,6 +197,8 @@
     }
     if (phase === 'done' && Math.random() < dt * 9) confetti(true);
 
+    if (mission === 2) Moon.update(dt);
+
     for (const f of floaters) { f.y += f.vy * dt; f.x += Math.sin(time * 2 + f.seed) * 16 * dt; }
     floaters = floaters.filter(f => f.y < H + 90);
     for (const b of bits) { b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += b.g * dt; }
@@ -234,6 +251,11 @@
   }
 
   function render() {
+    if (mission === 2 && phase !== 'title') {
+      Moon.render(c, time, calm.matches);
+      for (const b of bits) bit(b, 0, 0);
+      return;
+    }
     const climb = alt / Physics.GOAL;
     Draw.sky(c, W, H, climb);
     Draw.sun(c, W * 0.13, padY + cam - 316);
@@ -356,8 +378,24 @@
   }, () => addTank(i)));
   press($('launch'), launch);
   // These two wait for the finger to lift, because iOS only allows sound after a full tap.
-  $('play').addEventListener('click', () => { Sound.unlock(); reset(); });
-  $('again').addEventListener('click', reset);
+  $('play').addEventListener('click', () => play(1));
+  $('playmoon').addEventListener('click', () => play(2));
+  $('again').addEventListener('click', () => play(mission));
+  $('next').addEventListener('click', () => play(3 - mission));
+
+  // Mission 2 has one control, held down. Track every finger, so a resting palm
+  // or a second hand doesn't cut the engine.
+  const fingers = new Set();
+  const holding = () => { if (mission === 2 && phase !== 'title') Moon.press(fingers.size > 0); };
+  const letGo = id => { if (fingers.delete(id)) holding(); };
+  for (const e of [$('act'), canvas]) e.addEventListener('pointerdown', ev => { Sound.unlock(); fingers.add(ev.pointerId); holding(); });
+  for (const type of ['pointerup', 'pointercancel']) addEventListener(type, ev => letGo(ev.pointerId));
+  addEventListener('keydown', ev => {
+    if (mission !== 2 || !['descend', 'walk'].includes(phase) || ev.repeat || ![' ', 'Enter'].includes(ev.key) || ev.target === $('mute')) return;
+    ev.preventDefault(); Sound.unlock(); fingers.add('key'); holding();
+  });
+  addEventListener('keyup', ev => { if ([' ', 'Enter'].includes(ev.key)) letGo('key'); });
+  addEventListener('blur', () => { fingers.clear(); holding(); });
   $('mute').addEventListener('click', () => {
     const on = $('mute').getAttribute('aria-pressed') !== 'true';
     $('mute').setAttribute('aria-pressed', on);
@@ -368,9 +406,12 @@
   function pop(f) {
     floaters.splice(floaters.indexOf(f), 1);
     Sound.pop(popped++);
+    burst(f.x, f.y, f.kind === 'star' ? '#ffe680' : COLORS[f.color]);
+  }
+  function burst(x, y, fill) {
     for (let i = 0; i < 12; i++) {
       const a = i / 12 * 6.28;
-      bits.push({ x: f.x, y: f.y, vx: Math.cos(a) * 190, vy: Math.sin(a) * 190, g: 120, r: 9, life: 0.6, max: 0.6, fill: f.kind === 'star' ? '#ffe680' : COLORS[f.color] });
+      bits.push({ x, y, vx: Math.cos(a) * 190, vy: Math.sin(a) * 190, g: 120, r: 9, life: 0.6, max: 0.6, fill });
     }
   }
   canvas.addEventListener('pointerdown', e => {
