@@ -494,5 +494,53 @@ const Draw = (() => {
     });
   }
 
-  return { FLOOR, block, house, space, mars, rock, slot, arrow, LANDER_H, lander, moonscape, shadow, flag, TANK_COLORS, TANK_H, ENGINE_H, INK, height, rocket, astronaut, medal, hasPhoto, tank, engine, flame, star, balloon, cloud, sky, sun, island, circle, shape };
+  // ---- Mission 5 ----
+  const edge = {
+    square: (p, w, h) => p.roundRect(-w / 2, -h / 2, w, h, 5),
+    rectangle: (p, w, h) => p.roundRect(-w / 2, -h / 2, w, h, 5),
+    triangle: (p, w, h) => { p.moveTo(-w / 2, h / 2); p.lineTo(0, -h / 2); p.lineTo(w / 2, h / 2); p.closePath(); },
+    circle: (p, w) => p.arc(0, 0, w / 2, 0, 7),
+  };
+  function piece(c, kind, w, h, color) {
+    c.save(); c.beginPath(); edge[kind](c, w, h); c.clip();
+    c.fillStyle = color; c.fillRect(-w / 2, -h / 2, w, h);
+    c.fillStyle = 'rgba(20,20,80,.15)'; c.fillRect(w * 0.18, -h / 2, w, h);
+    c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(-w * 0.36, -h / 2, w * 0.1, h);
+    c.restore();
+    c.beginPath(); edge[kind](c, w, h);
+    c.lineWidth = 4; c.lineJoin = 'round'; c.strokeStyle = INK; c.stroke();
+  }
+
+  // A thing made of pieces, standing on y = 0, with dashed gaps for the missing ones.
+  function thing(c, pieces, o) {
+    pieces.forEach(([kind, x, y, w, h, color], i) => {
+      if (i >= o.built) return;
+      const k = i === o.built - 1 ? o.squash || 0 : 0;
+      c.save(); c.translate(x, -y); c.scale(1 + k * 0.12, 1 - k * 0.12);
+      piece(c, kind, w, h, color);
+      if (kind === 'circle' && o.photo) { // Theo looks out of the finished window
+        const r = w * 0.4;
+        circle(c, 0, 0, r, '#ffe9a0', 3);
+        c.save(); c.beginPath(); c.arc(0, 0, r - 1, 0, 7); c.clip();
+        if (hasPhoto()) c.drawImage(photo, -r, -r * 1.03, r * 2, r * 2.06); else { c.scale(r / 31, r / 31); theo(c, 'happy', o.time); }
+        c.restore();
+      }
+      if (kind === 'circle' && o.smile) circle(c, 0, 0, 6.5, INK);
+      c.restore();
+    });
+    if (o.smile) { c.beginPath(); c.arc(0, -190, 13, 0.3, Math.PI - 0.3); c.lineWidth = 4; c.lineCap = 'round'; c.strokeStyle = INK; c.stroke(); }
+    pieces.forEach(([kind, x, y, w, h], i) => {
+      if (i < o.built) return;
+      const now = i === o.next, onTop = kind === 'circle' && w < 60; // small circles sit on pale pieces
+      c.save(); c.translate(x, -y);
+      c.setLineDash([12, 9]);
+      c.beginPath(); edge[kind](c, w, h);
+      c.fillStyle = now ? `rgba(255,255,255,${0.42 + 0.2 * Math.sin(o.time * 5)})` : 'rgba(255,255,255,.07)'; c.fill();
+      if (now && onTop) { c.lineWidth = 10; c.strokeStyle = INK; c.stroke(); }
+      c.lineWidth = now ? 6 : 3; c.strokeStyle = now ? '#fff' : 'rgba(255,255,255,.5)'; c.stroke();
+      c.restore();
+    });
+  }
+
+  return { piece, thing, FLOOR, block, house, space, mars, rock, slot, arrow, LANDER_H, lander, moonscape, shadow, flag, TANK_COLORS, TANK_H, ENGINE_H, INK, height, rocket, astronaut, medal, hasPhoto, tank, engine, flame, star, balloon, cloud, sky, sun, island, circle, shape };
 })();

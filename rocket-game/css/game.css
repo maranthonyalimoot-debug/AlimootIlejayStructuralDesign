@@ -37,9 +37,16 @@ h1 { margin: 0; font-size: clamp(52px, 14vw, 104px); font-weight: 800; line-heig
 .big svg { width: 66%; }
 #title .choose { gap: 16px; flex-wrap: wrap; }
 #title .big { width: clamp(92px, 26vw, 136px); }
-@media (max-width: 599px) and (orientation: portrait) { #title .choose { width: calc(2 * clamp(92px, 26vw, 136px) + 18px); } #title { padding-bottom: 5vh; } }
+@media (max-width: 899px) and (orientation: portrait) { #title .choose { gap: 14px; width: calc(3 * clamp(92px, 26vw, 136px) + 30px); } #title { padding-inline: 8px; padding-bottom: 5vh; } }
+#plans { position: fixed; inset: 0; margin: auto; display: grid; grid-template-columns: repeat(2, auto); place-content: center; gap: 18px; pointer-events: none; }
+#plans .tile { width: clamp(136px, 41vw, 210px); position: relative; }
+#plans canvas { width: 88%; height: 88%; pointer-events: none; }
+#plans .made::after { content: ""; position: absolute; right: -8px; top: -8px; width: 44px; height: 44px; background: var(--ink); clip-path: polygon(50% 0, 63% 33%, 98% 36%, 71% 59%, 80% 94%, 50% 75%, 20% 94%, 29% 59%, 2% 36%, 37% 33%); }
+#plans .made::before { content: ""; position: absolute; z-index: 1; right: -1px; top: -1px; width: 30px; height: 30px; background: var(--sun); clip-path: polygon(50% 0, 63% 33%, 98% 36%, 71% 59%, 80% 94%, 50% 75%, 20% 94%, 29% 59%, 2% 36%, 37% 33%); }
 #tray { position: fixed; left: 0; right: 0; bottom: 30px; display: flex; justify-content: center; gap: 14px; pointer-events: none; }
 .tile { pointer-events: auto; width: clamp(92px, 28vw, 128px); aspect-ratio: 1; border-radius: 26px; background: #fff6e3; box-shadow: 0 7px 0 var(--shelf-dark); display: grid; place-items: center; }
+body[data-phase=craft] #tray { gap: 10px; }
+body[data-phase=craft] #tray .tile { width: clamp(76px, 21.5vw, 124px); }
 .tile:active { transform: translateY(5px); box-shadow: 0 2px 0 var(--shelf-dark); }
 .tile svg { width: 68%; }
 #finish { position: fixed; left: 0; right: 0; bottom: 7vh; pointer-events: none; }
@@ -47,10 +54,10 @@ h1 { margin: 0; font-size: clamp(52px, 14vw, 104px); font-weight: 800; line-heig
 #act { position: fixed; right: 20px; bottom: 28px; width: clamp(116px, 32vw, 150px); aspect-ratio: 1; }
 
 /* Which controls show in each phase */
-body:not([data-phase=title]) #title, body:not([data-phase=done]) #finish, body:not([data-phase=shapes], [data-phase=brace]) #tray,
+body:not([data-phase=title]) #title, body:not([data-phase=done]) #finish, body:not([data-phase=shapes], [data-phase=brace], [data-phase=craft]) #tray, body:not([data-phase=plans]) #plans, body:not([data-phase=craft]) #shape-rectangle,
 body:not([data-phase=brace]) #shape-brace, body[data-phase=brace] .tile:not(#shape-brace),
 body:not([data-phase=descend], [data-phase=walk]) #act, body[data-phase=walk] .slow, body:not([data-phase=walk]) .jump,
-body:not([data-mission="4"]) .to-star, body:not([data-mission="3"]) .to-house, body:not([data-mission="1"]) .to-moon, body:not([data-mission="2"]) .to-mars,
+body:not([data-mission="5"]) .to-star, body:not([data-mission="4"]) .to-shapes, body:not([data-mission="3"]) .to-house, body:not([data-mission="1"]) .to-moon, body:not([data-mission="2"]) .to-mars,
 body:not([data-phase=build]) #launch, body[data-phase=title] #caption, body[data-phase=title] #mute { display: none; }
 body:not([data-phase=build]) #shelf { position: absolute; left: 0; right: 0; bottom: 0; transform: translateY(110%); visibility: hidden; transition: transform .45s ease, visibility 0s .45s; }
 
@@ -67,10 +74,14 @@ body:not([data-phase=build]) #shelf { position: absolute; left: 0; right: 0; bot
 @media (orientation: landscape) and (max-height: 620px) {
   #title { padding-top: 5vh; }
   #title .choose, #finish { position: fixed; left: auto; right: 5vw; bottom: 10vh; gap: 18px; }
-  #title .choose { gap: 12px; width: 180px; }
+  #title .choose { gap: 12px; width: 276px; }
+  #plans { grid-template-columns: repeat(4, auto); padding-top: 40px; gap: 14px; }
+  #plans .tile { width: min(21vw, 46vh); }
   #title .big { width: 84px; }
   #tray { left: auto; right: 5vw; top: 0; bottom: 0; flex-direction: column; align-items: center; padding-top: 56px; gap: 12px; }
   .tile { width: min(96px, 25vh); }
+  body[data-phase=craft] #tray { display: grid; grid-template-columns: auto auto; align-content: center; right: 4vw; }
+  body[data-phase=craft] #tray .tile { width: min(112px, 29vh); }
   #finish .big { width: 104px; }
   #act { width: 112px; }
 }
