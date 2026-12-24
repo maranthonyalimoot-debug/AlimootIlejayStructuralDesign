@@ -1,0 +1,1031 @@
+File ROOF-02.s2k - Rafter roof on pedestals 12 x 19.5 m, continuous purlins
+ 
+TABLE:  "PROGRAM CONTROL"
+   ProgramName=SAP2000   Version=22.0.0   CurrUnits="KN, m, C"
+ 
+TABLE:  "ACTIVE DEGREES OF FREEDOM"
+   UX=Yes   UY=Yes   UZ=Yes   RX=Yes   RY=Yes   RZ=Yes
+ 
+TABLE:  "COORDINATE SYSTEMS"
+   Name=GLOBAL   Type=Cartesian   X=0   Y=0   Z=0   AboutZ=0   AboutY=0   AboutX=0
+ 
+TABLE:  "MATERIAL PROPERTIES 01 - GENERAL"
+   Material=A36   Type=Steel   SymType=Isotropic   TempDepend=No
+ 
+TABLE:  "MATERIAL PROPERTIES 02 - BASIC MECHANICAL PROPERTIES"
+   Material=A36   UnitWeight=76.9729   UnitMass=7.84905141   E1=200000000   G12=76923076.9   U12=0.3   A1=1.17e-05
+ 
+TABLE:  "MATERIAL PROPERTIES 03A - STEEL DATA"
+   Material=A36   Fy=248000   Fu=400000   EffFy=372000   EffFu=440000
+ 
+TABLE:  "FRAME SECTION PROPERTIES 01 - GENERAL"
+   SectionName=H250x125x6x9   Material=A36   Shape="I/Wide Flange"   t3=0.25   t2=0.125   tf=0.009   tw=0.006   t2b=0.125   tfb=0.009
+   SectionName=BOX150x150x6   Material=A36   Shape="Box/Tube"   t3=0.15   t2=0.15   tf=0.006   tw=0.006
+   SectionName=H200x100x5.5x8   Material=A36   Shape="I/Wide Flange"   t3=0.2   t2=0.1   tf=0.008   tw=0.0055   t2b=0.1   tfb=0.008
+ 
+TABLE:  "LOAD PATTERN DEFINITIONS"
+   LoadPat=DEAD   DesignType=Dead   SelfWtMult=1
+   LoadPat=COLL   DesignType="Super Dead"   SelfWtMult=0
+   LoadPat=LROOF   DesignType="Roof Live"   SelfWtMult=0
+   LoadPat=WINDDN   DesignType=Wind   SelfWtMult=0
+   LoadPat=WINDUP   DesignType=Wind   SelfWtMult=0
+ 
+TABLE:  "LOAD CASE DEFINITIONS"
+   Case=DEAD   Type=LinStatic   InitialCond=Zero
+   Case=COLL   Type=LinStatic   InitialCond=Zero
+   Case=LROOF   Type=LinStatic   InitialCond=Zero
+   Case=WINDDN   Type=LinStatic   InitialCond=Zero
+   Case=WINDUP   Type=LinStatic   InitialCond=Zero
+ 
+TABLE:  "CASE - STATIC 1 - LOAD ASSIGNMENTS"
+   Case=DEAD   LoadType="Load pattern"   LoadName=DEAD   LoadSF=1
+   Case=COLL   LoadType="Load pattern"   LoadName=COLL   LoadSF=1
+   Case=LROOF   LoadType="Load pattern"   LoadName=LROOF   LoadSF=1
+   Case=WINDDN   LoadType="Load pattern"   LoadName=WINDDN   LoadSF=1
+   Case=WINDUP   LoadType="Load pattern"   LoadName=WINDUP   LoadSF=1
+ 
+TABLE:  "COMBINATION DEFINITIONS"
+   ComboName=LRFD1   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1.4
+   ComboName=LRFD1   CaseType="Linear Static"   CaseName=COLL   ScaleFactor=1.4
+   ComboName=LRFD2   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1.2
+   ComboName=LRFD2   CaseType="Linear Static"   CaseName=COLL   ScaleFactor=1.2
+   ComboName=LRFD2   CaseType="Linear Static"   CaseName=LROOF   ScaleFactor=1.6
+   ComboName=LRFD2   CaseType="Linear Static"   CaseName=WINDDN   ScaleFactor=0.5
+   ComboName=LRFD3   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1.2
+   ComboName=LRFD3   CaseType="Linear Static"   CaseName=COLL   ScaleFactor=1.2
+   ComboName=LRFD3   CaseType="Linear Static"   CaseName=LROOF   ScaleFactor=0.5
+   ComboName=LRFD3   CaseType="Linear Static"   CaseName=WINDDN   ScaleFactor=1
+   ComboName=LRFD4-UPLIFT   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=0.9
+   ComboName=LRFD4-UPLIFT   CaseType="Linear Static"   CaseName=WINDUP   ScaleFactor=1
+   ComboName=SERVICE-DL   ComboType="Linear Add"   AutoDesign=No   CaseType="Linear Static"   CaseName=DEAD   ScaleFactor=1
+   ComboName=SERVICE-DL   CaseType="Linear Static"   CaseName=COLL   ScaleFactor=1
+   ComboName=SERVICE-DL   CaseType="Linear Static"   CaseName=LROOF   ScaleFactor=1
+ 
+TABLE:  "JOINT COORDINATES"
+   Joint=1   CoordSys=GLOBAL   CoordType=Cartesian   XorR=0   Y=-0.6   Z=0.25   SpecialJt=No
+   Joint=2   CoordSys=GLOBAL   CoordType=Cartesian   XorR=0   Y=0   Z=0.5   SpecialJt=No
+   Joint=3   CoordSys=GLOBAL   CoordType=Cartesian   XorR=0   Y=6   Z=3   SpecialJt=No
+   Joint=4   CoordSys=GLOBAL   CoordType=Cartesian   XorR=0   Y=12.6   Z=0.25   SpecialJt=No
+   Joint=5   CoordSys=GLOBAL   CoordType=Cartesian   XorR=0   Y=12   Z=0.5   SpecialJt=No
+   Joint=6   CoordSys=GLOBAL   CoordType=Cartesian   XorR=0   Y=0   Z=0   SpecialJt=No
+   Joint=7   CoordSys=GLOBAL   CoordType=Cartesian   XorR=0   Y=6   Z=0   SpecialJt=No
+   Joint=8   CoordSys=GLOBAL   CoordType=Cartesian   XorR=0   Y=12   Z=0   SpecialJt=No
+   Joint=9   CoordSys=GLOBAL   CoordType=Cartesian   XorR=4.5   Y=-0.6   Z=0.25   SpecialJt=No
+   Joint=10   CoordSys=GLOBAL   CoordType=Cartesian   XorR=4.5   Y=0   Z=0.5   SpecialJt=No
+   Joint=11   CoordSys=GLOBAL   CoordType=Cartesian   XorR=4.5   Y=6   Z=3   SpecialJt=No
+   Joint=12   CoordSys=GLOBAL   CoordType=Cartesian   XorR=4.5   Y=12.6   Z=0.25   SpecialJt=No
+   Joint=13   CoordSys=GLOBAL   CoordType=Cartesian   XorR=4.5   Y=12   Z=0.5   SpecialJt=No
+   Joint=14   CoordSys=GLOBAL   CoordType=Cartesian   XorR=4.5   Y=0   Z=0   SpecialJt=No
+   Joint=15   CoordSys=GLOBAL   CoordType=Cartesian   XorR=4.5   Y=6   Z=0   SpecialJt=No
+   Joint=16   CoordSys=GLOBAL   CoordType=Cartesian   XorR=4.5   Y=12   Z=0   SpecialJt=No
+   Joint=17   CoordSys=GLOBAL   CoordType=Cartesian   XorR=10.5   Y=-0.6   Z=0.25   SpecialJt=No
+   Joint=18   CoordSys=GLOBAL   CoordType=Cartesian   XorR=10.5   Y=0   Z=0.5   SpecialJt=No
+   Joint=19   CoordSys=GLOBAL   CoordType=Cartesian   XorR=10.5   Y=6   Z=3   SpecialJt=No
+   Joint=20   CoordSys=GLOBAL   CoordType=Cartesian   XorR=10.5   Y=12.6   Z=0.25   SpecialJt=No
+   Joint=21   CoordSys=GLOBAL   CoordType=Cartesian   XorR=10.5   Y=12   Z=0.5   SpecialJt=No
+   Joint=22   CoordSys=GLOBAL   CoordType=Cartesian   XorR=10.5   Y=0   Z=0   SpecialJt=No
+   Joint=23   CoordSys=GLOBAL   CoordType=Cartesian   XorR=10.5   Y=6   Z=0   SpecialJt=No
+   Joint=24   CoordSys=GLOBAL   CoordType=Cartesian   XorR=10.5   Y=12   Z=0   SpecialJt=No
+   Joint=25   CoordSys=GLOBAL   CoordType=Cartesian   XorR=16.5   Y=-0.6   Z=0.25   SpecialJt=No
+   Joint=26   CoordSys=GLOBAL   CoordType=Cartesian   XorR=16.5   Y=0   Z=0.5   SpecialJt=No
+   Joint=27   CoordSys=GLOBAL   CoordType=Cartesian   XorR=16.5   Y=6   Z=3   SpecialJt=No
+   Joint=28   CoordSys=GLOBAL   CoordType=Cartesian   XorR=16.5   Y=12.6   Z=0.25   SpecialJt=No
+   Joint=29   CoordSys=GLOBAL   CoordType=Cartesian   XorR=16.5   Y=12   Z=0.5   SpecialJt=No
+   Joint=30   CoordSys=GLOBAL   CoordType=Cartesian   XorR=16.5   Y=0   Z=0   SpecialJt=No
+   Joint=31   CoordSys=GLOBAL   CoordType=Cartesian   XorR=16.5   Y=6   Z=0   SpecialJt=No
+   Joint=32   CoordSys=GLOBAL   CoordType=Cartesian   XorR=16.5   Y=12   Z=0   SpecialJt=No
+   Joint=33   CoordSys=GLOBAL   CoordType=Cartesian   XorR=19.5   Y=-0.6   Z=0.25   SpecialJt=No
+   Joint=34   CoordSys=GLOBAL   CoordType=Cartesian   XorR=19.5   Y=0   Z=0.5   SpecialJt=No
+   Joint=35   CoordSys=GLOBAL   CoordType=Cartesian   XorR=19.5   Y=6   Z=3   SpecialJt=No
+   Joint=36   CoordSys=GLOBAL   CoordType=Cartesian   XorR=19.5   Y=12.6   Z=0.25   SpecialJt=No
+   Joint=37   CoordSys=GLOBAL   CoordType=Cartesian   XorR=19.5   Y=12   Z=0.5   SpecialJt=No
+   Joint=38   CoordSys=GLOBAL   CoordType=Cartesian   XorR=19.5   Y=0   Z=0   SpecialJt=No
+   Joint=39   CoordSys=GLOBAL   CoordType=Cartesian   XorR=19.5   Y=6   Z=0   SpecialJt=No
+   Joint=40   CoordSys=GLOBAL   CoordType=Cartesian   XorR=19.5   Y=12   Z=0   SpecialJt=No
+ 
+TABLE:  "CONNECTIVITY - FRAME"
+   Frame=R1.1   JointI=1   JointJ=2   IsCurved=No
+   Frame=R1.2   JointI=2   JointJ=3   IsCurved=No
+   Frame=R2.1   JointI=4   JointJ=5   IsCurved=No
+   Frame=R2.2   JointI=5   JointJ=3   IsCurved=No
+   Frame=PD1   JointI=6   JointJ=2   IsCurved=No
+   Frame=PD2   JointI=7   JointJ=3   IsCurved=No
+   Frame=PD3   JointI=8   JointJ=5   IsCurved=No
+   Frame=R3.1   JointI=9   JointJ=10   IsCurved=No
+   Frame=R3.2   JointI=10   JointJ=11   IsCurved=No
+   Frame=R4.1   JointI=12   JointJ=13   IsCurved=No
+   Frame=R4.2   JointI=13   JointJ=11   IsCurved=No
+   Frame=PD4   JointI=14   JointJ=10   IsCurved=No
+   Frame=PD5   JointI=15   JointJ=11   IsCurved=No
+   Frame=PD6   JointI=16   JointJ=13   IsCurved=No
+   Frame=R5.1   JointI=17   JointJ=18   IsCurved=No
+   Frame=R5.2   JointI=18   JointJ=19   IsCurved=No
+   Frame=R6.1   JointI=20   JointJ=21   IsCurved=No
+   Frame=R6.2   JointI=21   JointJ=19   IsCurved=No
+   Frame=PD7   JointI=22   JointJ=18   IsCurved=No
+   Frame=PD8   JointI=23   JointJ=19   IsCurved=No
+   Frame=PD9   JointI=24   JointJ=21   IsCurved=No
+   Frame=R7.1   JointI=25   JointJ=26   IsCurved=No
+   Frame=R7.2   JointI=26   JointJ=27   IsCurved=No
+   Frame=R8.1   JointI=28   JointJ=29   IsCurved=No
+   Frame=R8.2   JointI=29   JointJ=27   IsCurved=No
+   Frame=PD10   JointI=30   JointJ=26   IsCurved=No
+   Frame=PD11   JointI=31   JointJ=27   IsCurved=No
+   Frame=PD12   JointI=32   JointJ=29   IsCurved=No
+   Frame=R9.1   JointI=33   JointJ=34   IsCurved=No
+   Frame=R9.2   JointI=34   JointJ=35   IsCurved=No
+   Frame=R10.1   JointI=36   JointJ=37   IsCurved=No
+   Frame=R10.2   JointI=37   JointJ=35   IsCurved=No
+   Frame=PD13   JointI=38   JointJ=34   IsCurved=No
+   Frame=PD14   JointI=39   JointJ=35   IsCurved=No
+   Frame=PD15   JointI=40   JointJ=37   IsCurved=No
+   Frame=RB1.1   JointI=3   JointJ=11   IsCurved=No
+   Frame=RB1.2   JointI=11   JointJ=19   IsCurved=No
+   Frame=RB1.3   JointI=19   JointJ=27   IsCurved=No
+   Frame=RB1.4   JointI=27   JointJ=35   IsCurved=No
+ 
+TABLE:  "JOINT RESTRAINT ASSIGNMENTS"
+   Joint=6   U1=Yes   U2=Yes   U3=Yes   R1=Yes   R2=Yes   R3=Yes
+   Joint=7   U1=Yes   U2=Yes   U3=Yes   R1=Yes   R2=Yes   R3=Yes
+   Joint=8   U1=Yes   U2=Yes   U3=Yes   R1=Yes   R2=Yes   R3=Yes
+   Joint=14   U1=Yes   U2=Yes   U3=Yes   R1=Yes   R2=Yes   R3=Yes
+   Joint=15   U1=Yes   U2=Yes   U3=Yes   R1=Yes   R2=Yes   R3=Yes
+   Joint=16   U1=Yes   U2=Yes   U3=Yes   R1=Yes   R2=Yes   R3=Yes
+   Joint=22   U1=Yes   U2=Yes   U3=Yes   R1=Yes   R2=Yes   R3=Yes
+   Joint=23   U1=Yes   U2=Yes   U3=Yes   R1=Yes   R2=Yes   R3=Yes
+   Joint=24   U1=Yes   U2=Yes   U3=Yes   R1=Yes   R2=Yes   R3=Yes
+   Joint=30   U1=Yes   U2=Yes   U3=Yes   R1=Yes   R2=Yes   R3=Yes
+   Joint=31   U1=Yes   U2=Yes   U3=Yes   R1=Yes   R2=Yes   R3=Yes
+   Joint=32   U1=Yes   U2=Yes   U3=Yes   R1=Yes   R2=Yes   R3=Yes
+   Joint=38   U1=Yes   U2=Yes   U3=Yes   R1=Yes   R2=Yes   R3=Yes
+   Joint=39   U1=Yes   U2=Yes   U3=Yes   R1=Yes   R2=Yes   R3=Yes
+   Joint=40   U1=Yes   U2=Yes   U3=Yes   R1=Yes   R2=Yes   R3=Yes
+ 
+TABLE:  "FRAME SECTION ASSIGNMENTS"
+   Frame=R1.1   AutoSelect=N.A.   AnalSect=H250x125x6x9   MatProp=Default
+   Frame=R1.2   AutoSelect=N.A.   AnalSect=H250x125x6x9   MatProp=Default
+   Frame=R2.1   AutoSelect=N.A.   AnalSect=H250x125x6x9   MatProp=Default
+   Frame=R2.2   AutoSelect=N.A.   AnalSect=H250x125x6x9   MatProp=Default
+   Frame=PD1   AutoSelect=N.A.   AnalSect=BOX150x150x6   MatProp=Default
+   Frame=PD2   AutoSelect=N.A.   AnalSect=BOX150x150x6   MatProp=Default
+   Frame=PD3   AutoSelect=N.A.   AnalSect=BOX150x150x6   MatProp=Default
+   Frame=R3.1   AutoSelect=N.A.   AnalSect=H250x125x6x9   MatProp=Default
+   Frame=R3.2   AutoSelect=N.A.   AnalSect=H250x125x6x9   MatProp=Default
+   Frame=R4.1   AutoSelect=N.A.   AnalSect=H250x125x6x9   MatProp=Default
+   Frame=R4.2   AutoSelect=N.A.   AnalSect=H250x125x6x9   MatProp=Default
+   Frame=PD4   AutoSelect=N.A.   AnalSect=BOX150x150x6   MatProp=Default
+   Frame=PD5   AutoSelect=N.A.   AnalSect=BOX150x150x6   MatProp=Default
+   Frame=PD6   AutoSelect=N.A.   AnalSect=BOX150x150x6   MatProp=Default
+   Frame=R5.1   AutoSelect=N.A.   AnalSect=H250x125x6x9   MatProp=Default
+   Frame=R5.2   AutoSelect=N.A.   AnalSect=H250x125x6x9   MatProp=Default
+   Frame=R6.1   AutoSelect=N.A.   AnalSect=H250x125x6x9   MatProp=Default
+   Frame=R6.2   AutoSelect=N.A.   AnalSect=H250x125x6x9   MatProp=Default
+   Frame=PD7   AutoSelect=N.A.   AnalSect=BOX150x150x6   MatProp=Default
+   Frame=PD8   AutoSelect=N.A.   AnalSect=BOX150x150x6   MatProp=Default
+   Frame=PD9   AutoSelect=N.A.   AnalSect=BOX150x150x6   MatProp=Default
+   Frame=R7.1   AutoSelect=N.A.   AnalSect=H250x125x6x9   MatProp=Default
+   Frame=R7.2   AutoSelect=N.A.   AnalSect=H250x125x6x9   MatProp=Default
+   Frame=R8.1   AutoSelect=N.A.   AnalSect=H250x125x6x9   MatProp=Default
+   Frame=R8.2   AutoSelect=N.A.   AnalSect=H250x125x6x9   MatProp=Default
+   Frame=PD10   AutoSelect=N.A.   AnalSect=BOX150x150x6   MatProp=Default
+   Frame=PD11   AutoSelect=N.A.   AnalSect=BOX150x150x6   MatProp=Default
+   Frame=PD12   AutoSelect=N.A.   AnalSect=BOX150x150x6   MatProp=Default
+   Frame=R9.1   AutoSelect=N.A.   AnalSect=H250x125x6x9   MatProp=Default
+   Frame=R9.2   AutoSelect=N.A.   AnalSect=H250x125x6x9   MatProp=Default
+   Frame=R10.1   AutoSelect=N.A.   AnalSect=H250x125x6x9   MatProp=Default
+   Frame=R10.2   AutoSelect=N.A.   AnalSect=H250x125x6x9   MatProp=Default
+   Frame=PD13   AutoSelect=N.A.   AnalSect=BOX150x150x6   MatProp=Default
+   Frame=PD14   AutoSelect=N.A.   AnalSect=BOX150x150x6   MatProp=Default
+   Frame=PD15   AutoSelect=N.A.   AnalSect=BOX150x150x6   MatProp=Default
+   Frame=RB1.1   AutoSelect=N.A.   AnalSect=H200x100x5.5x8   MatProp=Default
+   Frame=RB1.2   AutoSelect=N.A.   AnalSect=H200x100x5.5x8   MatProp=Default
+   Frame=RB1.3   AutoSelect=N.A.   AnalSect=H200x100x5.5x8   MatProp=Default
+   Frame=RB1.4   AutoSelect=N.A.   AnalSect=H200x100x5.5x8   MatProp=Default
+ 
+TABLE:  "FRAME RELEASE ASSIGNMENTS 1 - GENERAL"
+   Frame=R1.2   PI=No   V2I=No   V3I=No   TI=No   M2I=No   M3I=No   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes   PartialFix=No
+   Frame=R2.2   PI=No   V2I=No   V3I=No   TI=No   M2I=No   M3I=No   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes   PartialFix=No
+   Frame=PD1   PI=No   V2I=No   V3I=No   TI=No   M2I=No   M3I=No   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes   PartialFix=No
+   Frame=PD3   PI=No   V2I=No   V3I=No   TI=No   M2I=No   M3I=No   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes   PartialFix=No
+   Frame=R3.2   PI=No   V2I=No   V3I=No   TI=No   M2I=No   M3I=No   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes   PartialFix=No
+   Frame=R4.2   PI=No   V2I=No   V3I=No   TI=No   M2I=No   M3I=No   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes   PartialFix=No
+   Frame=PD4   PI=No   V2I=No   V3I=No   TI=No   M2I=No   M3I=No   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes   PartialFix=No
+   Frame=PD6   PI=No   V2I=No   V3I=No   TI=No   M2I=No   M3I=No   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes   PartialFix=No
+   Frame=R5.2   PI=No   V2I=No   V3I=No   TI=No   M2I=No   M3I=No   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes   PartialFix=No
+   Frame=R6.2   PI=No   V2I=No   V3I=No   TI=No   M2I=No   M3I=No   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes   PartialFix=No
+   Frame=PD7   PI=No   V2I=No   V3I=No   TI=No   M2I=No   M3I=No   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes   PartialFix=No
+   Frame=PD9   PI=No   V2I=No   V3I=No   TI=No   M2I=No   M3I=No   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes   PartialFix=No
+   Frame=R7.2   PI=No   V2I=No   V3I=No   TI=No   M2I=No   M3I=No   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes   PartialFix=No
+   Frame=R8.2   PI=No   V2I=No   V3I=No   TI=No   M2I=No   M3I=No   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes   PartialFix=No
+   Frame=PD10   PI=No   V2I=No   V3I=No   TI=No   M2I=No   M3I=No   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes   PartialFix=No
+   Frame=PD12   PI=No   V2I=No   V3I=No   TI=No   M2I=No   M3I=No   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes   PartialFix=No
+   Frame=R9.2   PI=No   V2I=No   V3I=No   TI=No   M2I=No   M3I=No   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes   PartialFix=No
+   Frame=R10.2   PI=No   V2I=No   V3I=No   TI=No   M2I=No   M3I=No   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes   PartialFix=No
+   Frame=PD13   PI=No   V2I=No   V3I=No   TI=No   M2I=No   M3I=No   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes   PartialFix=No
+   Frame=PD15   PI=No   V2I=No   V3I=No   TI=No   M2I=No   M3I=No   PJ=No   V2J=No   V3J=No   TJ=No   M2J=Yes   M3J=Yes   PartialFix=No
+ 
+TABLE:  "JOINT LOADS - FORCE"
+   Joint=1   LoadPat=DEAD   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.165232848   M1=0   M2=0   M3=0
+   Joint=2   LoadPat=DEAD   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.233030169   M1=0   M2=0   M3=0
+   Joint=4   LoadPat=DEAD   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.165232848   M1=0   M2=0   M3=0
+   Joint=5   LoadPat=DEAD   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.233030169   M1=0   M2=0   M3=0
+   Joint=9   LoadPat=DEAD   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.524107222   M1=0   M2=0   M3=0
+   Joint=10   LoadPat=DEAD   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.739155659   M1=0   M2=0   M3=0
+   Joint=12   LoadPat=DEAD   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.524107222   M1=0   M2=0   M3=0
+   Joint=13   LoadPat=DEAD   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.739155659   M1=0   M2=0   M3=0
+   Joint=17   LoadPat=DEAD   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.383329741   M1=0   M2=0   M3=0
+   Joint=18   LoadPat=DEAD   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.540615232   M1=0   M2=0   M3=0
+   Joint=20   LoadPat=DEAD   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.383329741   M1=0   M2=0   M3=0
+   Joint=21   LoadPat=DEAD   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.540615232   M1=0   M2=0   M3=0
+   Joint=25   LoadPat=DEAD   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.484156856   M1=0   M2=0   M3=0
+   Joint=26   LoadPat=DEAD   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.682813106   M1=0   M2=0   M3=0
+   Joint=28   LoadPat=DEAD   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.484156856   M1=0   M2=0   M3=0
+   Joint=29   LoadPat=DEAD   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.682813106   M1=0   M2=0   M3=0
+   Joint=33   LoadPat=DEAD   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.0827720105   M1=0   M2=0   M3=0
+   Joint=34   LoadPat=DEAD   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.11673451   M1=0   M2=0   M3=0
+   Joint=36   LoadPat=DEAD   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.0827720105   M1=0   M2=0   M3=0
+   Joint=37   LoadPat=DEAD   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.11673451   M1=0   M2=0   M3=0
+   Joint=1   LoadPat=COLL   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.0677973214   M1=0   M2=0   M3=0
+   Joint=2   LoadPat=COLL   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.135594643   M1=0   M2=0   M3=0
+   Joint=4   LoadPat=COLL   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.0677973214   M1=0   M2=0   M3=0
+   Joint=5   LoadPat=COLL   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.135594643   M1=0   M2=0   M3=0
+   Joint=9   LoadPat=COLL   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.215048438   M1=0   M2=0   M3=0
+   Joint=10   LoadPat=COLL   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.430096875   M1=0   M2=0   M3=0
+   Joint=12   LoadPat=COLL   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.215048438   M1=0   M2=0   M3=0
+   Joint=13   LoadPat=COLL   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.430096875   M1=0   M2=0   M3=0
+   Joint=17   LoadPat=COLL   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.157285491   M1=0   M2=0   M3=0
+   Joint=18   LoadPat=COLL   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.314570982   M1=0   M2=0   M3=0
+   Joint=20   LoadPat=COLL   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.157285491   M1=0   M2=0   M3=0
+   Joint=21   LoadPat=COLL   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.314570982   M1=0   M2=0   M3=0
+   Joint=25   LoadPat=COLL   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.19865625   M1=0   M2=0   M3=0
+   Joint=26   LoadPat=COLL   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.3973125   M1=0   M2=0   M3=0
+   Joint=28   LoadPat=COLL   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.19865625   M1=0   M2=0   M3=0
+   Joint=29   LoadPat=COLL   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.3973125   M1=0   M2=0   M3=0
+   Joint=33   LoadPat=COLL   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.0339625   M1=0   M2=0   M3=0
+   Joint=34   LoadPat=COLL   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.067925   M1=0   M2=0   M3=0
+   Joint=36   LoadPat=COLL   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.0339625   M1=0   M2=0   M3=0
+   Joint=37   LoadPat=COLL   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.067925   M1=0   M2=0   M3=0
+   Joint=1   LoadPat=LROOF   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.469366071   M1=0   M2=0   M3=0
+   Joint=2   LoadPat=LROOF   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.938732143   M1=0   M2=0   M3=0
+   Joint=4   LoadPat=LROOF   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.469366071   M1=0   M2=0   M3=0
+   Joint=5   LoadPat=LROOF   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.938732143   M1=0   M2=0   M3=0
+   Joint=9   LoadPat=LROOF   CoordSys=GLOBAL   F1=0   F2=0   F3=-1.48879688   M1=0   M2=0   M3=0
+   Joint=10   LoadPat=LROOF   CoordSys=GLOBAL   F1=0   F2=0   F3=-2.97759375   M1=0   M2=0   M3=0
+   Joint=12   LoadPat=LROOF   CoordSys=GLOBAL   F1=0   F2=0   F3=-1.48879688   M1=0   M2=0   M3=0
+   Joint=13   LoadPat=LROOF   CoordSys=GLOBAL   F1=0   F2=0   F3=-2.97759375   M1=0   M2=0   M3=0
+   Joint=17   LoadPat=LROOF   CoordSys=GLOBAL   F1=0   F2=0   F3=-1.08889955   M1=0   M2=0   M3=0
+   Joint=18   LoadPat=LROOF   CoordSys=GLOBAL   F1=0   F2=0   F3=-2.17779911   M1=0   M2=0   M3=0
+   Joint=20   LoadPat=LROOF   CoordSys=GLOBAL   F1=0   F2=0   F3=-1.08889955   M1=0   M2=0   M3=0
+   Joint=21   LoadPat=LROOF   CoordSys=GLOBAL   F1=0   F2=0   F3=-2.17779911   M1=0   M2=0   M3=0
+   Joint=25   LoadPat=LROOF   CoordSys=GLOBAL   F1=0   F2=0   F3=-1.3753125   M1=0   M2=0   M3=0
+   Joint=26   LoadPat=LROOF   CoordSys=GLOBAL   F1=0   F2=0   F3=-2.750625   M1=0   M2=0   M3=0
+   Joint=28   LoadPat=LROOF   CoordSys=GLOBAL   F1=0   F2=0   F3=-1.3753125   M1=0   M2=0   M3=0
+   Joint=29   LoadPat=LROOF   CoordSys=GLOBAL   F1=0   F2=0   F3=-2.750625   M1=0   M2=0   M3=0
+   Joint=33   LoadPat=LROOF   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.235125   M1=0   M2=0   M3=0
+   Joint=34   LoadPat=LROOF   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.47025   M1=0   M2=0   M3=0
+   Joint=36   LoadPat=LROOF   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.235125   M1=0   M2=0   M3=0
+   Joint=37   LoadPat=LROOF   CoordSys=GLOBAL   F1=0   F2=0   F3=-0.47025   M1=0   M2=0   M3=0
+   Joint=1   LoadPat=WINDDN   CoordSys=GLOBAL   F1=0   F2=0.203391964   F3=-0.488140714   M1=0   M2=0   M3=0
+   Joint=2   LoadPat=WINDDN   CoordSys=GLOBAL   F1=0   F2=0.406783929   F3=-0.976281429   M1=0   M2=0   M3=0
+   Joint=4   LoadPat=WINDDN   CoordSys=GLOBAL   F1=0   F2=-0.203391964   F3=-0.488140714   M1=0   M2=0   M3=0
+   Joint=5   LoadPat=WINDDN   CoordSys=GLOBAL   F1=0   F2=-0.406783929   F3=-0.976281429   M1=0   M2=0   M3=0
+   Joint=9   LoadPat=WINDDN   CoordSys=GLOBAL   F1=0   F2=0.645145312   F3=-1.54834875   M1=0   M2=0   M3=0
+   Joint=10   LoadPat=WINDDN   CoordSys=GLOBAL   F1=0   F2=1.29029062   F3=-3.0966975   M1=0   M2=0   M3=0
+   Joint=12   LoadPat=WINDDN   CoordSys=GLOBAL   F1=0   F2=-0.645145312   F3=-1.54834875   M1=0   M2=0   M3=0
+   Joint=13   LoadPat=WINDDN   CoordSys=GLOBAL   F1=0   F2=-1.29029062   F3=-3.0966975   M1=0   M2=0   M3=0
+   Joint=17   LoadPat=WINDDN   CoordSys=GLOBAL   F1=0   F2=0.471856473   F3=-1.13245554   M1=0   M2=0   M3=0
+   Joint=18   LoadPat=WINDDN   CoordSys=GLOBAL   F1=0   F2=0.943712946   F3=-2.26491107   M1=0   M2=0   M3=0
+   Joint=20   LoadPat=WINDDN   CoordSys=GLOBAL   F1=0   F2=-0.471856473   F3=-1.13245554   M1=0   M2=0   M3=0
+   Joint=21   LoadPat=WINDDN   CoordSys=GLOBAL   F1=0   F2=-0.943712946   F3=-2.26491107   M1=0   M2=0   M3=0
+   Joint=25   LoadPat=WINDDN   CoordSys=GLOBAL   F1=0   F2=0.59596875   F3=-1.430325   M1=0   M2=0   M3=0
+   Joint=26   LoadPat=WINDDN   CoordSys=GLOBAL   F1=0   F2=1.1919375   F3=-2.86065   M1=0   M2=0   M3=0
+   Joint=28   LoadPat=WINDDN   CoordSys=GLOBAL   F1=0   F2=-0.59596875   F3=-1.430325   M1=0   M2=0   M3=0
+   Joint=29   LoadPat=WINDDN   CoordSys=GLOBAL   F1=0   F2=-1.1919375   F3=-2.86065   M1=0   M2=0   M3=0
+   Joint=33   LoadPat=WINDDN   CoordSys=GLOBAL   F1=0   F2=0.1018875   F3=-0.24453   M1=0   M2=0   M3=0
+   Joint=34   LoadPat=WINDDN   CoordSys=GLOBAL   F1=0   F2=0.203775   F3=-0.48906   M1=0   M2=0   M3=0
+   Joint=36   LoadPat=WINDDN   CoordSys=GLOBAL   F1=0   F2=-0.1018875   F3=-0.24453   M1=0   M2=0   M3=0
+   Joint=37   LoadPat=WINDDN   CoordSys=GLOBAL   F1=0   F2=-0.203775   F3=-0.48906   M1=0   M2=0   M3=0
+   Joint=1   LoadPat=WINDUP   CoordSys=GLOBAL   F1=0   F2=-0.414606696   F3=0.995056071   M1=0   M2=0   M3=0
+   Joint=2   LoadPat=WINDUP   CoordSys=GLOBAL   F1=0   F2=-0.829213393   F3=1.99011214   M1=0   M2=0   M3=0
+   Joint=4   LoadPat=WINDUP   CoordSys=GLOBAL   F1=0   F2=0.414606696   F3=0.995056071   M1=0   M2=0   M3=0
+   Joint=5   LoadPat=WINDUP   CoordSys=GLOBAL   F1=0   F2=0.829213393   F3=1.99011214   M1=0   M2=0   M3=0
+   Joint=9   LoadPat=WINDUP   CoordSys=GLOBAL   F1=0   F2=-1.31510391   F3=3.15624938   M1=0   M2=0   M3=0
+   Joint=10   LoadPat=WINDUP   CoordSys=GLOBAL   F1=0   F2=-2.63020781   F3=6.31249875   M1=0   M2=0   M3=0
+   Joint=12   LoadPat=WINDUP   CoordSys=GLOBAL   F1=0   F2=1.31510391   F3=3.15624938   M1=0   M2=0   M3=0
+   Joint=13   LoadPat=WINDUP   CoordSys=GLOBAL   F1=0   F2=2.63020781   F3=6.31249875   M1=0   M2=0   M3=0
+   Joint=17   LoadPat=WINDUP   CoordSys=GLOBAL   F1=0   F2=-0.961861272   F3=2.30846705   M1=0   M2=0   M3=0
+   Joint=18   LoadPat=WINDUP   CoordSys=GLOBAL   F1=0   F2=-1.92372254   F3=4.61693411   M1=0   M2=0   M3=0
+   Joint=20   LoadPat=WINDUP   CoordSys=GLOBAL   F1=0   F2=0.961861272   F3=2.30846705   M1=0   M2=0   M3=0
+   Joint=21   LoadPat=WINDUP   CoordSys=GLOBAL   F1=0   F2=1.92372254   F3=4.61693411   M1=0   M2=0   M3=0
+   Joint=25   LoadPat=WINDUP   CoordSys=GLOBAL   F1=0   F2=-1.21485937   F3=2.9156625   M1=0   M2=0   M3=0
+   Joint=26   LoadPat=WINDUP   CoordSys=GLOBAL   F1=0   F2=-2.42971875   F3=5.831325   M1=0   M2=0   M3=0
+   Joint=28   LoadPat=WINDUP   CoordSys=GLOBAL   F1=0   F2=1.21485937   F3=2.9156625   M1=0   M2=0   M3=0
+   Joint=29   LoadPat=WINDUP   CoordSys=GLOBAL   F1=0   F2=2.42971875   F3=5.831325   M1=0   M2=0   M3=0
+   Joint=33   LoadPat=WINDUP   CoordSys=GLOBAL   F1=0   F2=-0.20769375   F3=0.498465   M1=0   M2=0   M3=0
+   Joint=34   LoadPat=WINDUP   CoordSys=GLOBAL   F1=0   F2=-0.4153875   F3=0.99693   M1=0   M2=0   M3=0
+   Joint=36   LoadPat=WINDUP   CoordSys=GLOBAL   F1=0   F2=0.20769375   F3=0.498465   M1=0   M2=0   M3=0
+   Joint=37   LoadPat=WINDUP   CoordSys=GLOBAL   F1=0   F2=0.4153875   F3=0.99693   M1=0   M2=0   M3=0
+ 
+TABLE:  "FRAME LOADS - POINT"
+   Frame=R1.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.1   Force=0.233030169
+   Frame=R1.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.2   Force=0.233030169
+   Frame=R1.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.3   Force=0.233030169
+   Frame=R1.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.4   Force=0.233030169
+   Frame=R1.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.5   Force=0.233030169
+   Frame=R1.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.6   Force=0.233030169
+   Frame=R1.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.7   Force=0.233030169
+   Frame=R1.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.8   Force=0.233030169
+   Frame=R1.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.9   Force=0.217384634
+   Frame=R1.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.976923077   Force=0.180878384
+   Frame=R3.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.1   Force=0.739155659
+   Frame=R3.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.2   Force=0.739155659
+   Frame=R3.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.3   Force=0.739155659
+   Frame=R3.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.4   Force=0.739155659
+   Frame=R3.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.5   Force=0.739155659
+   Frame=R3.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.6   Force=0.739155659
+   Frame=R3.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.7   Force=0.739155659
+   Frame=R3.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.8   Force=0.739155659
+   Frame=R3.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.9   Force=0.689529097
+   Frame=R3.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.976923077   Force=0.573733784
+   Frame=R5.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.1   Force=0.540615232
+   Frame=R5.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.2   Force=0.540615232
+   Frame=R5.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.3   Force=0.540615232
+   Frame=R5.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.4   Force=0.540615232
+   Frame=R5.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.5   Force=0.540615232
+   Frame=R5.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.6   Force=0.540615232
+   Frame=R5.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.7   Force=0.540615232
+   Frame=R5.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.8   Force=0.540615232
+   Frame=R5.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.9   Force=0.50431858
+   Frame=R5.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.976923077   Force=0.419626392
+   Frame=R7.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.1   Force=0.682813106
+   Frame=R7.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.2   Force=0.682813106
+   Frame=R7.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.3   Force=0.682813106
+   Frame=R7.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.4   Force=0.682813106
+   Frame=R7.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.5   Force=0.682813106
+   Frame=R7.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.6   Force=0.682813106
+   Frame=R7.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.7   Force=0.682813106
+   Frame=R7.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.8   Force=0.682813106
+   Frame=R7.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.9   Force=0.636969356
+   Frame=R7.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.976923077   Force=0.530000606
+   Frame=R9.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.1   Force=0.11673451
+   Frame=R9.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.2   Force=0.11673451
+   Frame=R9.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.3   Force=0.11673451
+   Frame=R9.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.4   Force=0.11673451
+   Frame=R9.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.5   Force=0.11673451
+   Frame=R9.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.6   Force=0.11673451
+   Frame=R9.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.7   Force=0.11673451
+   Frame=R9.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.8   Force=0.11673451
+   Frame=R9.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.9   Force=0.10889701
+   Frame=R9.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.976923077   Force=0.0906095105
+   Frame=R2.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.1   Force=0.233030169
+   Frame=R2.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.2   Force=0.233030169
+   Frame=R2.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.3   Force=0.233030169
+   Frame=R2.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.4   Force=0.233030169
+   Frame=R2.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.5   Force=0.233030169
+   Frame=R2.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.6   Force=0.233030169
+   Frame=R2.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.7   Force=0.233030169
+   Frame=R2.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.8   Force=0.233030169
+   Frame=R2.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.9   Force=0.217384634
+   Frame=R2.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.976923077   Force=0.180878384
+   Frame=R4.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.1   Force=0.739155659
+   Frame=R4.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.2   Force=0.739155659
+   Frame=R4.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.3   Force=0.739155659
+   Frame=R4.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.4   Force=0.739155659
+   Frame=R4.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.5   Force=0.739155659
+   Frame=R4.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.6   Force=0.739155659
+   Frame=R4.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.7   Force=0.739155659
+   Frame=R4.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.8   Force=0.739155659
+   Frame=R4.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.9   Force=0.689529097
+   Frame=R4.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.976923077   Force=0.573733784
+   Frame=R6.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.1   Force=0.540615232
+   Frame=R6.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.2   Force=0.540615232
+   Frame=R6.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.3   Force=0.540615232
+   Frame=R6.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.4   Force=0.540615232
+   Frame=R6.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.5   Force=0.540615232
+   Frame=R6.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.6   Force=0.540615232
+   Frame=R6.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.7   Force=0.540615232
+   Frame=R6.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.8   Force=0.540615232
+   Frame=R6.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.9   Force=0.50431858
+   Frame=R6.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.976923077   Force=0.419626392
+   Frame=R8.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.1   Force=0.682813106
+   Frame=R8.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.2   Force=0.682813106
+   Frame=R8.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.3   Force=0.682813106
+   Frame=R8.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.4   Force=0.682813106
+   Frame=R8.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.5   Force=0.682813106
+   Frame=R8.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.6   Force=0.682813106
+   Frame=R8.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.7   Force=0.682813106
+   Frame=R8.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.8   Force=0.682813106
+   Frame=R8.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.9   Force=0.636969356
+   Frame=R8.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.976923077   Force=0.530000606
+   Frame=R10.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.1   Force=0.11673451
+   Frame=R10.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.2   Force=0.11673451
+   Frame=R10.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.3   Force=0.11673451
+   Frame=R10.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.4   Force=0.11673451
+   Frame=R10.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.5   Force=0.11673451
+   Frame=R10.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.6   Force=0.11673451
+   Frame=R10.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.7   Force=0.11673451
+   Frame=R10.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.8   Force=0.11673451
+   Frame=R10.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.9   Force=0.10889701
+   Frame=R10.2   LoadPat=DEAD   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.976923077   Force=0.0906095105
+   Frame=R1.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.1   Force=0.135594643
+   Frame=R1.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.2   Force=0.135594643
+   Frame=R1.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.3   Force=0.135594643
+   Frame=R1.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.4   Force=0.135594643
+   Frame=R1.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.5   Force=0.135594643
+   Frame=R1.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.6   Force=0.135594643
+   Frame=R1.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.7   Force=0.135594643
+   Frame=R1.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.8   Force=0.135594643
+   Frame=R1.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.9   Force=0.119949107
+   Frame=R1.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.976923077   Force=0.0834428571
+   Frame=R3.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.1   Force=0.430096875
+   Frame=R3.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.2   Force=0.430096875
+   Frame=R3.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.3   Force=0.430096875
+   Frame=R3.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.4   Force=0.430096875
+   Frame=R3.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.5   Force=0.430096875
+   Frame=R3.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.6   Force=0.430096875
+   Frame=R3.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.7   Force=0.430096875
+   Frame=R3.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.8   Force=0.430096875
+   Frame=R3.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.9   Force=0.380470312
+   Frame=R3.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.976923077   Force=0.264675
+   Frame=R5.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.1   Force=0.314570982
+   Frame=R5.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.2   Force=0.314570982
+   Frame=R5.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.3   Force=0.314570982
+   Frame=R5.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.4   Force=0.314570982
+   Frame=R5.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.5   Force=0.314570982
+   Frame=R5.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.6   Force=0.314570982
+   Frame=R5.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.7   Force=0.314570982
+   Frame=R5.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.8   Force=0.314570982
+   Frame=R5.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.9   Force=0.27827433
+   Frame=R5.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.976923077   Force=0.193582143
+   Frame=R7.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.1   Force=0.3973125
+   Frame=R7.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.2   Force=0.3973125
+   Frame=R7.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.3   Force=0.3973125
+   Frame=R7.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.4   Force=0.3973125
+   Frame=R7.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.5   Force=0.3973125
+   Frame=R7.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.6   Force=0.3973125
+   Frame=R7.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.7   Force=0.3973125
+   Frame=R7.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.8   Force=0.3973125
+   Frame=R7.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.9   Force=0.35146875
+   Frame=R7.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.976923077   Force=0.2445
+   Frame=R9.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.1   Force=0.067925
+   Frame=R9.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.2   Force=0.067925
+   Frame=R9.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.3   Force=0.067925
+   Frame=R9.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.4   Force=0.067925
+   Frame=R9.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.5   Force=0.067925
+   Frame=R9.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.6   Force=0.067925
+   Frame=R9.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.7   Force=0.067925
+   Frame=R9.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.8   Force=0.067925
+   Frame=R9.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.9   Force=0.0600875
+   Frame=R9.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.976923077   Force=0.0418
+   Frame=R2.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.1   Force=0.135594643
+   Frame=R2.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.2   Force=0.135594643
+   Frame=R2.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.3   Force=0.135594643
+   Frame=R2.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.4   Force=0.135594643
+   Frame=R2.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.5   Force=0.135594643
+   Frame=R2.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.6   Force=0.135594643
+   Frame=R2.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.7   Force=0.135594643
+   Frame=R2.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.8   Force=0.135594643
+   Frame=R2.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.9   Force=0.119949107
+   Frame=R2.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.976923077   Force=0.0834428571
+   Frame=R4.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.1   Force=0.430096875
+   Frame=R4.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.2   Force=0.430096875
+   Frame=R4.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.3   Force=0.430096875
+   Frame=R4.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.4   Force=0.430096875
+   Frame=R4.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.5   Force=0.430096875
+   Frame=R4.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.6   Force=0.430096875
+   Frame=R4.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.7   Force=0.430096875
+   Frame=R4.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.8   Force=0.430096875
+   Frame=R4.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.9   Force=0.380470312
+   Frame=R4.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.976923077   Force=0.264675
+   Frame=R6.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.1   Force=0.314570982
+   Frame=R6.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.2   Force=0.314570982
+   Frame=R6.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.3   Force=0.314570982
+   Frame=R6.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.4   Force=0.314570982
+   Frame=R6.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.5   Force=0.314570982
+   Frame=R6.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.6   Force=0.314570982
+   Frame=R6.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.7   Force=0.314570982
+   Frame=R6.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.8   Force=0.314570982
+   Frame=R6.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.9   Force=0.27827433
+   Frame=R6.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.976923077   Force=0.193582143
+   Frame=R8.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.1   Force=0.3973125
+   Frame=R8.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.2   Force=0.3973125
+   Frame=R8.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.3   Force=0.3973125
+   Frame=R8.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.4   Force=0.3973125
+   Frame=R8.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.5   Force=0.3973125
+   Frame=R8.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.6   Force=0.3973125
+   Frame=R8.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.7   Force=0.3973125
+   Frame=R8.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.8   Force=0.3973125
+   Frame=R8.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.9   Force=0.35146875
+   Frame=R8.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.976923077   Force=0.2445
+   Frame=R10.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.1   Force=0.067925
+   Frame=R10.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.2   Force=0.067925
+   Frame=R10.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.3   Force=0.067925
+   Frame=R10.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.4   Force=0.067925
+   Frame=R10.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.5   Force=0.067925
+   Frame=R10.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.6   Force=0.067925
+   Frame=R10.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.7   Force=0.067925
+   Frame=R10.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.8   Force=0.067925
+   Frame=R10.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.9   Force=0.0600875
+   Frame=R10.2   LoadPat=COLL   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.976923077   Force=0.0418
+   Frame=R1.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.1   Force=0.938732143
+   Frame=R1.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.2   Force=0.938732143
+   Frame=R1.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.3   Force=0.938732143
+   Frame=R1.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.4   Force=0.938732143
+   Frame=R1.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.5   Force=0.938732143
+   Frame=R1.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.6   Force=0.938732143
+   Frame=R1.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.7   Force=0.938732143
+   Frame=R1.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.8   Force=0.938732143
+   Frame=R1.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.9   Force=0.830416896
+   Frame=R1.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.976923077   Force=0.577681319
+   Frame=R3.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.1   Force=2.97759375
+   Frame=R3.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.2   Force=2.97759375
+   Frame=R3.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.3   Force=2.97759375
+   Frame=R3.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.4   Force=2.97759375
+   Frame=R3.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.5   Force=2.97759375
+   Frame=R3.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.6   Force=2.97759375
+   Frame=R3.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.7   Force=2.97759375
+   Frame=R3.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.8   Force=2.97759375
+   Frame=R3.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.9   Force=2.63402524
+   Frame=R3.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.976923077   Force=1.83236538
+   Frame=R5.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.1   Force=2.17779911
+   Frame=R5.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.2   Force=2.17779911
+   Frame=R5.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.3   Force=2.17779911
+   Frame=R5.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.4   Force=2.17779911
+   Frame=R5.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.5   Force=2.17779911
+   Frame=R5.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.6   Force=2.17779911
+   Frame=R5.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.7   Force=2.17779911
+   Frame=R5.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.8   Force=2.17779911
+   Frame=R5.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.9   Force=1.92651459
+   Frame=R5.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.976923077   Force=1.34018407
+   Frame=R7.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.1   Force=2.750625
+   Frame=R7.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.2   Force=2.750625
+   Frame=R7.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.3   Force=2.750625
+   Frame=R7.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.4   Force=2.750625
+   Frame=R7.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.5   Force=2.750625
+   Frame=R7.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.6   Force=2.750625
+   Frame=R7.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.7   Force=2.750625
+   Frame=R7.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.8   Force=2.750625
+   Frame=R7.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.9   Force=2.43324519
+   Frame=R7.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.976923077   Force=1.69269231
+   Frame=R9.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.1   Force=0.47025
+   Frame=R9.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.2   Force=0.47025
+   Frame=R9.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.3   Force=0.47025
+   Frame=R9.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.4   Force=0.47025
+   Frame=R9.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.5   Force=0.47025
+   Frame=R9.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.6   Force=0.47025
+   Frame=R9.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.7   Force=0.47025
+   Frame=R9.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.8   Force=0.47025
+   Frame=R9.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.9   Force=0.415990385
+   Frame=R9.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.976923077   Force=0.289384615
+   Frame=R2.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.1   Force=0.938732143
+   Frame=R2.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.2   Force=0.938732143
+   Frame=R2.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.3   Force=0.938732143
+   Frame=R2.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.4   Force=0.938732143
+   Frame=R2.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.5   Force=0.938732143
+   Frame=R2.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.6   Force=0.938732143
+   Frame=R2.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.7   Force=0.938732143
+   Frame=R2.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.8   Force=0.938732143
+   Frame=R2.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.9   Force=0.830416896
+   Frame=R2.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.976923077   Force=0.577681319
+   Frame=R4.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.1   Force=2.97759375
+   Frame=R4.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.2   Force=2.97759375
+   Frame=R4.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.3   Force=2.97759375
+   Frame=R4.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.4   Force=2.97759375
+   Frame=R4.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.5   Force=2.97759375
+   Frame=R4.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.6   Force=2.97759375
+   Frame=R4.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.7   Force=2.97759375
+   Frame=R4.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.8   Force=2.97759375
+   Frame=R4.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.9   Force=2.63402524
+   Frame=R4.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.976923077   Force=1.83236538
+   Frame=R6.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.1   Force=2.17779911
+   Frame=R6.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.2   Force=2.17779911
+   Frame=R6.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.3   Force=2.17779911
+   Frame=R6.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.4   Force=2.17779911
+   Frame=R6.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.5   Force=2.17779911
+   Frame=R6.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.6   Force=2.17779911
+   Frame=R6.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.7   Force=2.17779911
+   Frame=R6.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.8   Force=2.17779911
+   Frame=R6.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.9   Force=1.92651459
+   Frame=R6.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.976923077   Force=1.34018407
+   Frame=R8.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.1   Force=2.750625
+   Frame=R8.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.2   Force=2.750625
+   Frame=R8.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.3   Force=2.750625
+   Frame=R8.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.4   Force=2.750625
+   Frame=R8.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.5   Force=2.750625
+   Frame=R8.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.6   Force=2.750625
+   Frame=R8.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.7   Force=2.750625
+   Frame=R8.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.8   Force=2.750625
+   Frame=R8.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.9   Force=2.43324519
+   Frame=R8.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.976923077   Force=1.69269231
+   Frame=R10.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.1   Force=0.47025
+   Frame=R10.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.2   Force=0.47025
+   Frame=R10.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.3   Force=0.47025
+   Frame=R10.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.4   Force=0.47025
+   Frame=R10.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.5   Force=0.47025
+   Frame=R10.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.6   Force=0.47025
+   Frame=R10.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.7   Force=0.47025
+   Frame=R10.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.8   Force=0.47025
+   Frame=R10.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.9   Force=0.415990385
+   Frame=R10.2   LoadPat=LROOF   CoordSys=GLOBAL   Type=Force   Dir=Gravity   DistType=RelDist   RelDist=0.976923077   Force=0.289384615
+   Frame=R1.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.1   Force=0.406783929
+   Frame=R1.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.1   Force=-0.976281429
+   Frame=R1.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.2   Force=0.406783929
+   Frame=R1.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.2   Force=-0.976281429
+   Frame=R1.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.3   Force=0.406783929
+   Frame=R1.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.3   Force=-0.976281429
+   Frame=R1.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.4   Force=0.406783929
+   Frame=R1.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.4   Force=-0.976281429
+   Frame=R1.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.5   Force=0.406783929
+   Frame=R1.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.5   Force=-0.976281429
+   Frame=R1.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.6   Force=0.406783929
+   Frame=R1.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.6   Force=-0.976281429
+   Frame=R1.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.7   Force=0.406783929
+   Frame=R1.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.7   Force=-0.976281429
+   Frame=R1.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.8   Force=0.406783929
+   Frame=R1.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.8   Force=-0.976281429
+   Frame=R1.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.9   Force=0.359847321
+   Frame=R1.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.9   Force=-0.863633571
+   Frame=R1.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.976923077   Force=0.250328571
+   Frame=R1.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.976923077   Force=-0.600788571
+   Frame=R3.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.1   Force=1.29029063
+   Frame=R3.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.1   Force=-3.0966975
+   Frame=R3.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.2   Force=1.29029062
+   Frame=R3.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.2   Force=-3.0966975
+   Frame=R3.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.3   Force=1.29029062
+   Frame=R3.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.3   Force=-3.0966975
+   Frame=R3.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.4   Force=1.29029063
+   Frame=R3.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.4   Force=-3.0966975
+   Frame=R3.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.5   Force=1.29029062
+   Frame=R3.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.5   Force=-3.0966975
+   Frame=R3.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.6   Force=1.29029062
+   Frame=R3.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.6   Force=-3.0966975
+   Frame=R3.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.7   Force=1.29029063
+   Frame=R3.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.7   Force=-3.0966975
+   Frame=R3.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.8   Force=1.29029062
+   Frame=R3.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.8   Force=-3.0966975
+   Frame=R3.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.9   Force=1.14141094
+   Frame=R3.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.9   Force=-2.73938625
+   Frame=R3.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.976923077   Force=0.794025
+   Frame=R3.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.976923077   Force=-1.90566
+   Frame=R5.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.1   Force=0.943712946
+   Frame=R5.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.1   Force=-2.26491107
+   Frame=R5.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.2   Force=0.943712946
+   Frame=R5.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.2   Force=-2.26491107
+   Frame=R5.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.3   Force=0.943712946
+   Frame=R5.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.3   Force=-2.26491107
+   Frame=R5.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.4   Force=0.943712946
+   Frame=R5.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.4   Force=-2.26491107
+   Frame=R5.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.5   Force=0.943712946
+   Frame=R5.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.5   Force=-2.26491107
+   Frame=R5.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.6   Force=0.943712946
+   Frame=R5.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.6   Force=-2.26491107
+   Frame=R5.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.7   Force=0.943712946
+   Frame=R5.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.7   Force=-2.26491107
+   Frame=R5.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.8   Force=0.943712946
+   Frame=R5.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.8   Force=-2.26491107
+   Frame=R5.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.9   Force=0.834822991
+   Frame=R5.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.9   Force=-2.00357518
+   Frame=R5.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.976923077   Force=0.580746429
+   Frame=R5.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.976923077   Force=-1.39379143
+   Frame=R7.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.1   Force=1.1919375
+   Frame=R7.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.1   Force=-2.86065
+   Frame=R7.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.2   Force=1.1919375
+   Frame=R7.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.2   Force=-2.86065
+   Frame=R7.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.3   Force=1.1919375
+   Frame=R7.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.3   Force=-2.86065
+   Frame=R7.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.4   Force=1.1919375
+   Frame=R7.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.4   Force=-2.86065
+   Frame=R7.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.5   Force=1.1919375
+   Frame=R7.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.5   Force=-2.86065
+   Frame=R7.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.6   Force=1.1919375
+   Frame=R7.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.6   Force=-2.86065
+   Frame=R7.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.7   Force=1.1919375
+   Frame=R7.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.7   Force=-2.86065
+   Frame=R7.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.8   Force=1.1919375
+   Frame=R7.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.8   Force=-2.86065
+   Frame=R7.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.9   Force=1.05440625
+   Frame=R7.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.9   Force=-2.530575
+   Frame=R7.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.976923077   Force=0.7335
+   Frame=R7.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.976923077   Force=-1.7604
+   Frame=R9.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.1   Force=0.203775
+   Frame=R9.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.1   Force=-0.48906
+   Frame=R9.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.2   Force=0.203775
+   Frame=R9.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.2   Force=-0.48906
+   Frame=R9.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.3   Force=0.203775
+   Frame=R9.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.3   Force=-0.48906
+   Frame=R9.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.4   Force=0.203775
+   Frame=R9.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.4   Force=-0.48906
+   Frame=R9.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.5   Force=0.203775
+   Frame=R9.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.5   Force=-0.48906
+   Frame=R9.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.6   Force=0.203775
+   Frame=R9.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.6   Force=-0.48906
+   Frame=R9.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.7   Force=0.203775
+   Frame=R9.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.7   Force=-0.48906
+   Frame=R9.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.8   Force=0.203775
+   Frame=R9.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.8   Force=-0.48906
+   Frame=R9.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.9   Force=0.1802625
+   Frame=R9.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.9   Force=-0.43263
+   Frame=R9.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.976923077   Force=0.1254
+   Frame=R9.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.976923077   Force=-0.30096
+   Frame=R2.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.1   Force=-0.406783929
+   Frame=R2.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.1   Force=-0.976281429
+   Frame=R2.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.2   Force=-0.406783929
+   Frame=R2.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.2   Force=-0.976281429
+   Frame=R2.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.3   Force=-0.406783929
+   Frame=R2.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.3   Force=-0.976281429
+   Frame=R2.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.4   Force=-0.406783929
+   Frame=R2.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.4   Force=-0.976281429
+   Frame=R2.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.5   Force=-0.406783929
+   Frame=R2.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.5   Force=-0.976281429
+   Frame=R2.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.6   Force=-0.406783929
+   Frame=R2.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.6   Force=-0.976281429
+   Frame=R2.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.7   Force=-0.406783929
+   Frame=R2.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.7   Force=-0.976281429
+   Frame=R2.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.8   Force=-0.406783929
+   Frame=R2.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.8   Force=-0.976281429
+   Frame=R2.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.9   Force=-0.359847321
+   Frame=R2.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.9   Force=-0.863633571
+   Frame=R2.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.976923077   Force=-0.250328571
+   Frame=R2.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.976923077   Force=-0.600788571
+   Frame=R4.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.1   Force=-1.29029062
+   Frame=R4.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.1   Force=-3.0966975
+   Frame=R4.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.2   Force=-1.29029062
+   Frame=R4.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.2   Force=-3.0966975
+   Frame=R4.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.3   Force=-1.29029062
+   Frame=R4.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.3   Force=-3.0966975
+   Frame=R4.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.4   Force=-1.29029062
+   Frame=R4.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.4   Force=-3.0966975
+   Frame=R4.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.5   Force=-1.29029062
+   Frame=R4.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.5   Force=-3.0966975
+   Frame=R4.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.6   Force=-1.29029062
+   Frame=R4.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.6   Force=-3.0966975
+   Frame=R4.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.7   Force=-1.29029063
+   Frame=R4.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.7   Force=-3.0966975
+   Frame=R4.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.8   Force=-1.29029062
+   Frame=R4.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.8   Force=-3.0966975
+   Frame=R4.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.9   Force=-1.14141094
+   Frame=R4.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.9   Force=-2.73938625
+   Frame=R4.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.976923077   Force=-0.794025
+   Frame=R4.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.976923077   Force=-1.90566
+   Frame=R6.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.1   Force=-0.943712946
+   Frame=R6.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.1   Force=-2.26491107
+   Frame=R6.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.2   Force=-0.943712946
+   Frame=R6.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.2   Force=-2.26491107
+   Frame=R6.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.3   Force=-0.943712946
+   Frame=R6.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.3   Force=-2.26491107
+   Frame=R6.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.4   Force=-0.943712946
+   Frame=R6.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.4   Force=-2.26491107
+   Frame=R6.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.5   Force=-0.943712946
+   Frame=R6.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.5   Force=-2.26491107
+   Frame=R6.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.6   Force=-0.943712946
+   Frame=R6.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.6   Force=-2.26491107
+   Frame=R6.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.7   Force=-0.943712946
+   Frame=R6.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.7   Force=-2.26491107
+   Frame=R6.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.8   Force=-0.943712946
+   Frame=R6.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.8   Force=-2.26491107
+   Frame=R6.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.9   Force=-0.834822991
+   Frame=R6.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.9   Force=-2.00357518
+   Frame=R6.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.976923077   Force=-0.580746429
+   Frame=R6.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.976923077   Force=-1.39379143
+   Frame=R8.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.1   Force=-1.1919375
+   Frame=R8.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.1   Force=-2.86065
+   Frame=R8.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.2   Force=-1.1919375
+   Frame=R8.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.2   Force=-2.86065
+   Frame=R8.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.3   Force=-1.1919375
+   Frame=R8.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.3   Force=-2.86065
+   Frame=R8.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.4   Force=-1.1919375
+   Frame=R8.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.4   Force=-2.86065
+   Frame=R8.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.5   Force=-1.1919375
+   Frame=R8.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.5   Force=-2.86065
+   Frame=R8.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.6   Force=-1.1919375
+   Frame=R8.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.6   Force=-2.86065
+   Frame=R8.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.7   Force=-1.1919375
+   Frame=R8.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.7   Force=-2.86065
+   Frame=R8.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.8   Force=-1.1919375
+   Frame=R8.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.8   Force=-2.86065
+   Frame=R8.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.9   Force=-1.05440625
+   Frame=R8.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.9   Force=-2.530575
+   Frame=R8.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.976923077   Force=-0.7335
+   Frame=R8.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.976923077   Force=-1.7604
+   Frame=R10.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.1   Force=-0.203775
+   Frame=R10.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.1   Force=-0.48906
+   Frame=R10.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.2   Force=-0.203775
+   Frame=R10.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.2   Force=-0.48906
+   Frame=R10.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.3   Force=-0.203775
+   Frame=R10.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.3   Force=-0.48906
+   Frame=R10.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.4   Force=-0.203775
+   Frame=R10.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.4   Force=-0.48906
+   Frame=R10.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.5   Force=-0.203775
+   Frame=R10.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.5   Force=-0.48906
+   Frame=R10.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.6   Force=-0.203775
+   Frame=R10.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.6   Force=-0.48906
+   Frame=R10.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.7   Force=-0.203775
+   Frame=R10.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.7   Force=-0.48906
+   Frame=R10.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.8   Force=-0.203775
+   Frame=R10.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.8   Force=-0.48906
+   Frame=R10.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.9   Force=-0.1802625
+   Frame=R10.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.9   Force=-0.43263
+   Frame=R10.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.976923077   Force=-0.1254
+   Frame=R10.2   LoadPat=WINDDN   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.976923077   Force=-0.30096
+   Frame=R1.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.1   Force=-0.829213393
+   Frame=R1.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.1   Force=1.99011214
+   Frame=R1.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.2   Force=-0.829213393
+   Frame=R1.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.2   Force=1.99011214
+   Frame=R1.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.3   Force=-0.829213393
+   Frame=R1.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.3   Force=1.99011214
+   Frame=R1.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.4   Force=-0.829213393
+   Frame=R1.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.4   Force=1.99011214
+   Frame=R1.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.5   Force=-0.829213393
+   Frame=R1.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.5   Force=1.99011214
+   Frame=R1.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.6   Force=-0.829213393
+   Frame=R1.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.6   Force=1.99011214
+   Frame=R1.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.7   Force=-0.829213393
+   Frame=R1.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.7   Force=1.99011214
+   Frame=R1.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.8   Force=-0.829213393
+   Frame=R1.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.8   Force=1.99011214
+   Frame=R1.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.9   Force=-0.733534924
+   Frame=R1.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.9   Force=1.76048382
+   Frame=R1.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.976923077   Force=-0.510285165
+   Frame=R1.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.976923077   Force=1.2246844
+   Frame=R3.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.1   Force=-2.63020781
+   Frame=R3.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.1   Force=6.31249875
+   Frame=R3.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.2   Force=-2.63020781
+   Frame=R3.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.2   Force=6.31249875
+   Frame=R3.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.3   Force=-2.63020781
+   Frame=R3.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.3   Force=6.31249875
+   Frame=R3.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.4   Force=-2.63020781
+   Frame=R3.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.4   Force=6.31249875
+   Frame=R3.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.5   Force=-2.63020781
+   Frame=R3.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.5   Force=6.31249875
+   Frame=R3.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.6   Force=-2.63020781
+   Frame=R3.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.6   Force=6.31249875
+   Frame=R3.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.7   Force=-2.63020781
+   Frame=R3.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.7   Force=6.31249875
+   Frame=R3.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.8   Force=-2.63020781
+   Frame=R3.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.8   Force=6.31249875
+   Frame=R3.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.9   Force=-2.3267223
+   Frame=R3.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.9   Force=5.58413351
+   Frame=R3.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.976923077   Force=-1.61858942
+   Frame=R3.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.976923077   Force=3.88461462
+   Frame=R5.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.1   Force=-1.92372254
+   Frame=R5.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.1   Force=4.61693411
+   Frame=R5.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.2   Force=-1.92372254
+   Frame=R5.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.2   Force=4.61693411
+   Frame=R5.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.3   Force=-1.92372254
+   Frame=R5.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.3   Force=4.61693411
+   Frame=R5.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.4   Force=-1.92372254
+   Frame=R5.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.4   Force=4.61693411
+   Frame=R5.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.5   Force=-1.92372254
+   Frame=R5.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.5   Force=4.61693411
+   Frame=R5.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.6   Force=-1.92372254
+   Frame=R5.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.6   Force=4.61693411
+   Frame=R5.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.7   Force=-1.92372254
+   Frame=R5.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.7   Force=4.61693411
+   Frame=R5.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.8   Force=-1.92372254
+   Frame=R5.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.8   Force=4.61693411
+   Frame=R5.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.9   Force=-1.70175456
+   Frame=R5.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.9   Force=4.08421094
+   Frame=R5.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.976923077   Force=-1.18382926
+   Frame=R5.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.976923077   Force=2.84119022
+   Frame=R7.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.1   Force=-2.42971875
+   Frame=R7.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.1   Force=5.831325
+   Frame=R7.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.2   Force=-2.42971875
+   Frame=R7.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.2   Force=5.831325
+   Frame=R7.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.3   Force=-2.42971875
+   Frame=R7.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.3   Force=5.831325
+   Frame=R7.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.4   Force=-2.42971875
+   Frame=R7.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.4   Force=5.831325
+   Frame=R7.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.5   Force=-2.42971875
+   Frame=R7.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.5   Force=5.831325
+   Frame=R7.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.6   Force=-2.42971875
+   Frame=R7.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.6   Force=5.831325
+   Frame=R7.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.7   Force=-2.42971875
+   Frame=R7.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.7   Force=5.831325
+   Frame=R7.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.8   Force=-2.42971875
+   Frame=R7.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.8   Force=5.831325
+   Frame=R7.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.9   Force=-2.14936659
+   Frame=R7.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.9   Force=5.15847981
+   Frame=R7.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.976923077   Force=-1.49521154
+   Frame=R7.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.976923077   Force=3.58850769
+   Frame=R9.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.1   Force=-0.4153875
+   Frame=R9.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.1   Force=0.99693
+   Frame=R9.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.2   Force=-0.4153875
+   Frame=R9.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.2   Force=0.99693
+   Frame=R9.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.3   Force=-0.4153875
+   Frame=R9.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.3   Force=0.99693
+   Frame=R9.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.4   Force=-0.4153875
+   Frame=R9.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.4   Force=0.99693
+   Frame=R9.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.5   Force=-0.4153875
+   Frame=R9.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.5   Force=0.99693
+   Frame=R9.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.6   Force=-0.4153875
+   Frame=R9.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.6   Force=0.99693
+   Frame=R9.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.7   Force=-0.4153875
+   Frame=R9.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.7   Force=0.99693
+   Frame=R9.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.8   Force=-0.4153875
+   Frame=R9.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.8   Force=0.99693
+   Frame=R9.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.9   Force=-0.367458173
+   Frame=R9.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.9   Force=0.881899615
+   Frame=R9.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.976923077   Force=-0.255623077
+   Frame=R9.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.976923077   Force=0.613495385
+   Frame=R2.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.1   Force=0.829213393
+   Frame=R2.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.1   Force=1.99011214
+   Frame=R2.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.2   Force=0.829213393
+   Frame=R2.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.2   Force=1.99011214
+   Frame=R2.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.3   Force=0.829213393
+   Frame=R2.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.3   Force=1.99011214
+   Frame=R2.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.4   Force=0.829213393
+   Frame=R2.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.4   Force=1.99011214
+   Frame=R2.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.5   Force=0.829213393
+   Frame=R2.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.5   Force=1.99011214
+   Frame=R2.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.6   Force=0.829213393
+   Frame=R2.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.6   Force=1.99011214
+   Frame=R2.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.7   Force=0.829213393
+   Frame=R2.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.7   Force=1.99011214
+   Frame=R2.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.8   Force=0.829213393
+   Frame=R2.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.8   Force=1.99011214
+   Frame=R2.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.9   Force=0.733534924
+   Frame=R2.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.9   Force=1.76048382
+   Frame=R2.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.976923077   Force=0.510285165
+   Frame=R2.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.976923077   Force=1.2246844
+   Frame=R4.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.1   Force=2.63020781
+   Frame=R4.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.1   Force=6.31249875
+   Frame=R4.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.2   Force=2.63020781
+   Frame=R4.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.2   Force=6.31249875
+   Frame=R4.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.3   Force=2.63020781
+   Frame=R4.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.3   Force=6.31249875
+   Frame=R4.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.4   Force=2.63020781
+   Frame=R4.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.4   Force=6.31249875
+   Frame=R4.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.5   Force=2.63020781
+   Frame=R4.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.5   Force=6.31249875
+   Frame=R4.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.6   Force=2.63020781
+   Frame=R4.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.6   Force=6.31249875
+   Frame=R4.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.7   Force=2.63020781
+   Frame=R4.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.7   Force=6.31249875
+   Frame=R4.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.8   Force=2.63020781
+   Frame=R4.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.8   Force=6.31249875
+   Frame=R4.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.9   Force=2.3267223
+   Frame=R4.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.9   Force=5.58413351
+   Frame=R4.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.976923077   Force=1.61858942
+   Frame=R4.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.976923077   Force=3.88461462
+   Frame=R6.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.1   Force=1.92372254
+   Frame=R6.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.1   Force=4.61693411
+   Frame=R6.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.2   Force=1.92372254
+   Frame=R6.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.2   Force=4.61693411
+   Frame=R6.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.3   Force=1.92372254
+   Frame=R6.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.3   Force=4.61693411
+   Frame=R6.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.4   Force=1.92372254
+   Frame=R6.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.4   Force=4.61693411
+   Frame=R6.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.5   Force=1.92372254
+   Frame=R6.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.5   Force=4.61693411
+   Frame=R6.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.6   Force=1.92372254
+   Frame=R6.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.6   Force=4.61693411
+   Frame=R6.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.7   Force=1.92372254
+   Frame=R6.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.7   Force=4.61693411
+   Frame=R6.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.8   Force=1.92372254
+   Frame=R6.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.8   Force=4.61693411
+   Frame=R6.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.9   Force=1.70175456
+   Frame=R6.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.9   Force=4.08421094
+   Frame=R6.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.976923077   Force=1.18382926
+   Frame=R6.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.976923077   Force=2.84119022
+   Frame=R8.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.1   Force=2.42971875
+   Frame=R8.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.1   Force=5.831325
+   Frame=R8.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.2   Force=2.42971875
+   Frame=R8.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.2   Force=5.831325
+   Frame=R8.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.3   Force=2.42971875
+   Frame=R8.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.3   Force=5.831325
+   Frame=R8.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.4   Force=2.42971875
+   Frame=R8.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.4   Force=5.831325
+   Frame=R8.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.5   Force=2.42971875
+   Frame=R8.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.5   Force=5.831325
+   Frame=R8.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.6   Force=2.42971875
+   Frame=R8.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.6   Force=5.831325
+   Frame=R8.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.7   Force=2.42971875
+   Frame=R8.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.7   Force=5.831325
+   Frame=R8.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.8   Force=2.42971875
+   Frame=R8.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.8   Force=5.831325
+   Frame=R8.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.9   Force=2.14936659
+   Frame=R8.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.9   Force=5.15847981
+   Frame=R8.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.976923077   Force=1.49521154
+   Frame=R8.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.976923077   Force=3.58850769
+   Frame=R10.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.1   Force=0.4153875
+   Frame=R10.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.1   Force=0.99693
+   Frame=R10.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.2   Force=0.4153875
+   Frame=R10.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.2   Force=0.99693
+   Frame=R10.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.3   Force=0.4153875
+   Frame=R10.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.3   Force=0.99693
+   Frame=R10.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.4   Force=0.4153875
+   Frame=R10.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.4   Force=0.99693
+   Frame=R10.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.5   Force=0.4153875
+   Frame=R10.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.5   Force=0.99693
+   Frame=R10.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.6   Force=0.4153875
+   Frame=R10.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.6   Force=0.99693
+   Frame=R10.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.7   Force=0.4153875
+   Frame=R10.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.7   Force=0.99693
+   Frame=R10.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.8   Force=0.4153875
+   Frame=R10.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.8   Force=0.99693
+   Frame=R10.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.9   Force=0.367458173
+   Frame=R10.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.9   Force=0.881899615
+   Frame=R10.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Y   DistType=RelDist   RelDist=0.976923077   Force=0.255623077
+   Frame=R10.2   LoadPat=WINDUP   CoordSys=GLOBAL   Type=Force   Dir=Z   DistType=RelDist   RelDist=0.976923077   Force=0.613495385
+ 
+END TABLE DATA
