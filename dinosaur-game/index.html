@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dinosaur dash</title>
+<meta name="claude:search" content="A side-scrolling endless runner game in the style of the browser dinosaur game. The player is a teal T. rex who jumps rocks, logs and cycads, ducks pterosaurs and collects eggs to charge a roar that smashes everything ahead. Illustrated volcanic landscape that moves from sunset to night to dawn, played by keyboard or touch, with sound and a saved best score.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Nunito:wght@700;900&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#2d1238;--cream:#fff1d6;--teal:#17b39b;--hot:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#3a1a45;color:var(--cream);font:700 16px/1.45 Nunito,system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+[hidden]{display:none!important}
+#hud{position:fixed;inset:12px 16px auto;display:flex;gap:10px;align-items:flex-start;pointer-events:none}
+#hud button{pointer-events:auto;background:#2d1238cc;border-radius:12px;padding:0 14px}
+#nums{margin-right:auto;text-shadow:0 2px 0 #2d123899}
+#score{font:400 34px/1 "Bowlby One",Impact,sans-serif;font-variant-numeric:tabular-nums}
+.dark{background:#2d1238cc;border-radius:12px}
+#touch{position:fixed;inset:auto 16px 18px;display:flex;justify-content:space-between;pointer-events:none}
+#touch button{pointer-events:auto;height:64px;min-width:96px;border-radius:20px;background:#2d1238dd;touch-action:none;font-weight:900}
+#roar{position:relative;overflow:hidden;margin-left:auto}
+#roar i{position:absolute;inset:0 auto 0 0;width:0;background:var(--teal);transition:width .2s}
+#roar span{position:relative}
+#roar.full{color:var(--ink)}#roar.full i{background:var(--hot)}
+#panel{position:fixed;inset:0;display:grid;place-items:start center;padding:max(64px,11vh) 16px 16px;text-align:center;pointer-events:none}
+#panel>div{max-width:760px}
+h1{font:400 clamp(34px,8vw,64px)/1.02 "Bowlby One",Impact,sans-serif;margin:0 0 8px;text-shadow:0 4px 0 var(--ink)}
+#msg{margin:0 auto 14px;font-size:18px;text-shadow:0 1px 0 var(--ink),0 0 12px #2d1238aa}
+#go{pointer-events:auto;background:var(--hot);color:var(--ink);font-weight:900;font-size:20px;padding:12px 34px;border-radius:16px;box-shadow:0 5px 0 #b3571f}
+#go:active{transform:translateY(4px);box-shadow:0 1px 0 #b3571f}
+#keys{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:18px 0 0;padding:0;list-style:none}
+#keys li{padding:5px 12px}
+#keys b{color:var(--hot);font-weight:900}
+@media(max-height:480px){#panel{padding-top:48px}#keys{margin-top:12px}h1{font-size:34px}}
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="A T. rex running through a volcanic landscape"></canvas>
+<div id="hud">
+  <div id="nums"><div id="score">0</div><div id="best">Best 0</div></div>
+  <button id="mute" aria-pressed="false">Sound on</button>
+  <button id="pause" hidden>Pause</button>
+</div>
+<div id="panel"><div>
+  <h1 id="title">Dinosaur dash</h1>
+  <p id="msg" aria-live="polite">Outrun the eruption. Eight eggs charge a roar that clears the path.</p>
+  <button id="go">Start running</button>
+  <ul id="keys"></ul>
+</div></div>
+<div id="touch"><button id="duck" hidden>Duck</button><button id="roar" hidden><i></i><span>Roar</span></button></div>
+<script>
+{
+const $ = id => document.getElementById(id);
+const cv = $('c'), g = cv.getContext('2d');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const coarse = matchMedia('(pointer: coarse)').matches;
+
+// ---- Tuning (world units, seconds) ----
+const GRAVITY = 2300, JUMP = 800, SHORT_HOP = 330;
+const START_SPEED = 330, TOP_SPEED = 700, ACCEL = 5.5;
+const EGGS_FOR_ROAR = 8, EGG_POINTS = 25, SMASH_POINTS = 15;
+const STEP = 1 / 120, DINO_X = 104;
+
+// Each scene: sky top, sky bottom, sun/moon, far, mid, near, ground, ground edge
+const SCENES = [
+  ['#e8504a', '#ffc979', '#fff0b8', '#d96a5c', '#a5435f', '#6d2d59', '#3a1a45', '#ff9d5c'],
+  ['#141a4a', '#5a4a9c', '#f3efff', '#43418c', '#2f2f70', '#222255', '#15163a', '#8d7fe0'],
+  ['#4f7fc4', '#ffc4b0', '#fff6e0', '#b98fb0', '#7d6296', '#4f4378', '#2b2450', '#ffb59a'],
+  ['#1f9fc9', '#c4f0dc', '#ffffff', '#7cc2ba', '#419a92', '#23706f', '#123f48', '#f7e39a']
+].map(s => s.map(h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16))));
+const SCENE_LENGTH = 500; // points per scene
+
+$('keys').innerHTML = (coarse
+  ? [['Tap', 'jump'], ['Hold tap', 'jump higher'], ['Duck button', 'duck'], ['Roar button', 'smash']]
+  : [['Space or ↑', 'jump, hold for higher'], ['↓', 'duck'], ['R', 'roar'], ['P', 'pause']]
+).map(([k, v]) => `<li class="dark"><b>${k}</b> ${v}</li>`).join('');
+
+// ---- State ----
+let VW = 700, VH = 400, GY = 320, scale = 1;
+let mode = 'title'; // title | play | paused | over
+let d, obs, eggs, bits, dist, speed, points, charge, nextAt, wave, shake, time = 0, overAt = 0;
+let best = 0, muted = false;
+try { best = +localStorage.getItem('dino-best') || 0; muted = localStorage.getItem('dino-mute') === '1'; } catch {}
+
+function reset() {
+  d = { y: 0, vy: 0, down: false, crouch: 0, run: 0, held: false, buffer: 0, land: 0, mouth: 0 };
+  obs = []; eggs = []; bits = [];
+  dist = 0; speed = START_SPEED; points = 0; charge = 0; nextAt = VW + 200; wave = -1; shake = 0;
+}
+
+function resize() {
+  const w = innerWidth, h = innerHeight, r = Math.min(devicePixelRatio || 1, 2);
+  cv.width = w * r; cv.height = h * r;
+  scale = Math.min(w / 620, h / 400);
+  VW = w / scale; VH = h / scale;
+  GY = VH - Math.max(78, VH * .24);
+  scale *= r;
+}
+
+// ---- Sound ----
+let ac;
+function tone(f0, f1, len, type = 'square', vol = .08, delay = 0) {
+  if (muted || !ac) return;
+  const t = ac.currentTime + delay, o = ac.createOscillator(), a = ac.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len);
+  a.gain.setValueAtTime(vol, t); a.gain.exponentialRampToValueAtTime(.001, t + len);
+  o.connect(a).connect(ac.destination); o.start(t); o.stop(t + len);
+}
+function wakeAudio() {
+  try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch {}
+}
+
+// ---- Obstacles: w and h are the collision box; y is its bottom above ground ----
+const KINDS = {
+  rock:  { w: 40, h: 30, y: 0, from: 0 },
+  cycad: { w: 26, h: 58, y: 0, from: 0 },
+  log:   { w: 66, h: 32, y: 0, from: 80 },
+  grove: { w: 72, h: 56, y: 0, from: 300 },
+  high:  { w: 46, h: 18, y: 62, from: 180 },
+  low:   { w: 46, h: 18, y: 20, from: 350 }
+};
+function spawn() {
+  const pool = Object.keys(KINDS).filter(k => points >= KINDS[k].from);
+  const kind = pool[Math.random() * pool.length | 0], k = KINDS[kind], x = VW + 60;
+  obs.push({ kind, x, ...k, seed: Math.random() * 9 });
+  const gap = k.w + speed * (1 + Math.random() * .9);
+  if (Math.random() < .55) {
+    if (k.y === 0 && Math.random() < .6)
+      for (let i = -1; i < 2; i++) eggs.push({ x: x + k.w / 2 + i * 42, y: 128 - Math.abs(i) * 16 });
+    else
+      for (let i = -1; i < 2; i++) eggs.push({ x: x + k.w / 2 + gap / 2 + i * 34, y: 24 });
+  }
+  nextAt = dist + gap;
+}
+function burst(x, y, n, colors, v = 200) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * 6.28, s = v * (.3 + Math.random());
+    bits.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s + v * .5, r: 2 + Math.random() * 4, life: .7, c: colors[i % colors.length] });
+  }
+}
+
+// ---- Actions ----
+function start() {
+  wakeAudio(); reset(); mode = 'play'; show();
+}
+function press() {
+  if (mode === 'play') { d.held = true; d.buffer = .12; }
+  else if (mode === 'paused') togglePause();
+  else if (mode === 'title' || time - overAt > .45) start();
+}
+function release() { d.held = false; if (d.vy > SHORT_HOP) d.vy = SHORT_HOP; }
+function roar() {
+  if (mode !== 'play' || charge < EGGS_FOR_ROAR) return;
+  charge = 0; wave = 0; d.mouth = .7; shake = .4;
+  tone(190, 45, .7, 'sawtooth', .16); tone(120, 35, .8, 'square', .08); hud();
+}
+function togglePause() {
+  if (mode === 'play') { mode = 'paused'; d.down = d.held = false; }
+  else if (mode === 'paused') mode = 'play';
+  show();
+}
+function die() {
+  mode = 'over'; overAt = time; shake = .45; d.mouth = 9;
+  burst(DINO_X + 20, d.y + 50, 18, ['#fff1d6', '#17b39b', '#ffd23f']);
+  tone(300, 60, .45, 'sawtooth', .12);
+  const s = Math.floor(points), record = s > best;
+  if (record) { best = s; try { localStorage.setItem('dino-best', best); } catch {} }
+  $('msg').textContent = record ? `${s} points, a new best!` : `${s} points. Your best is ${best}.`;
+  show();
+}
+function show() {
+  const p = mode === 'play';
+  $('panel').hidden = p;
+  $('pause').hidden = !p;
+  $('duck').hidden = !(p && coarse);
+  $('roar').hidden = !p;
+  $('keys').hidden = mode === 'over';
+  if (mode === 'paused') { $('title').textContent = 'Paused'; $('msg').textContent = 'The volcano will wait.'; $('go').textContent = 'Keep running'; }
+  if (mode === 'over') { $('title').textContent = 'Extinct'; $('go').textContent = 'Run again'; }
+  hud();
+}
+let shown = '';
+function hud() {
+  const s = Math.floor(points), key = [s, best, charge, muted].join();
+  if (key === shown) return;
+  shown = key;
+  $('score').textContent = s;
+  $('best').textContent = 'Best ' + best;
+  $('mute').textContent = muted ? 'Sound off' : 'Sound on';
+  $('mute').setAttribute('aria-pressed', muted);
+  const full = charge >= EGGS_FOR_ROAR;
+  $('roar').className = full ? 'full' : '';
+  $('roar').firstChild.style.width = charge / EGGS_FOR_ROAR * 100 + '%';
+  $('roar').lastChild.textContent = full ? (coarse ? 'ROAR!' : 'Roar! (R)') : `Eggs ${charge}/${EGGS_FOR_ROAR}`;
+}
+
+// ---- Simulation ----
+function dinoBoxes() { // [left, bottom, right, top], relative to feet
+  return d.crouch > .5
+    ? [[-18, 4, 26, 38], [28, 28, 60, 48]]
+    : [[-16, 6, 22, 58], [16, 62, 48, 86]];
+}
+function hits(x, y, w, h) {
+  return dinoBoxes().some(([l, b, r, t]) => DINO_X + l < x + w && DINO_X + r > x && d.y + b < y + h && d.y + t > y);
+}
+function step(dt) {
+  speed = Math.min(speed + ACCEL * dt, TOP_SPEED, VW * 1.05);
+  const dx = speed * dt;
+  dist += dx; points += dx / 40;
+
+  d.buffer -= dt; d.land -= dt; d.mouth -= dt;
+  const ground = d.y <= 0 && d.vy <= 0;
+  if (ground && d.buffer > 0) {
+    d.vy = d.held ? JUMP : JUMP * .72; d.buffer = 0; tone(300, 620, .14);
+  }
+  if (!ground || d.vy > 0) {
+    d.vy -= GRAVITY * (d.down ? 2.4 : 1) * dt;
+    d.y += d.vy * dt;
+    if (d.y <= 0) { d.y = 0; d.vy = 0; d.land = .12; burst(DINO_X, 4, 5, ['#fff1d688'], 70); }
+  }
+  d.crouch += ((d.down && d.y <= 0 ? 1 : 0) - d.crouch) * Math.min(1, dt * 26);
+  d.run += dx / 24;
+
+  if (dist > nextAt) spawn();
+  for (const o of obs) o.x -= dx;
+  for (const e of eggs) e.x -= dx;
+
+  if (wave >= 0) {
+    wave += dt * 1500;
+    obs = obs.filter(o => {
+      if (o.x > DINO_X + wave || o.x < DINO_X) return true;
+      burst(o.x + o.w / 2, o.y + o.h / 2, 14, ['#ffd23f', '#fff1d6', '#e8504a'], 300);
+      points += SMASH_POINTS; tone(140, 50, .2, 'triangle', .15);
+      return false;
+    });
+    if (wave > VW) wave = -1;
+  }
+  eggs = eggs.filter(e => {
+    if (hits(e.x - 13, e.y - 15, 26, 30)) {
+      points += EGG_POINTS; if (charge < EGGS_FOR_ROAR) charge++;
+      burst(e.x, e.y, 6, ['#fff1d6', '#ffd23f'], 130);
+      tone(880, 1320, .1, 'triangle', .12);
+      if (charge === EGGS_FOR_ROAR) tone(1100, 1760, .22, 'triangle', .12, .1);
+      return false;
+    }
+    return e.x > -40;
+  });
+  obs = obs.filter(o => o.x > -140);
+  if (obs.some(o => hits(o.x, o.y, o.w, o.h))) die();
+}
+function stepBits(dt) {
+  for (const b of bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy -= 700 * dt; b.life -= dt; }
+  bits = bits.filter(b => b.life > 0);
+  shake = Math.max(0, shake - dt);
+}
+
+// ---- Drawing ----
+const rand = i => { const s = Math.sin(i * 127.1) * 43758.5; return s - Math.floor(s); };
+const mix = (a, b, t) => a + (b - a) * t;
+const rgb = (c, a = 1) => `rgba(${c.map(Math.round).join()},${a})`;
+function scenery() {
+  const p = points / SCENE_LENGTH, i = Math.floor(p), t = Math.max(0, (p - i - .8) / .2);
+  const A = SCENES[i % SCENES.length], B = SCENES[(i + 1) % SCENES.length];
+  return A.map((c, k) => c.map((v, j) => mix(v, B[k][j], t)));
+}
+function blob(pts) { // smooth closed curve through midpoints
+  const n = pts.length;
+  g.beginPath();
+  for (let i = 0; i <= n; i++) {
+    const [x, y] = pts[i % n], [X, Y] = pts[(i + 1) % n];
+    if (!i) g.moveTo((x + X) / 2, (y + Y) / 2);
+    else g.quadraticCurveTo(x, y, (x + X) / 2, (y + Y) / 2);
+  }
+  g.closePath();
+}
+function poly(color, ...p) {
+  g.fillStyle = color; g.beginPath();
+  for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]);
+  g.fill();
+}
+function disc(color, x, y, rx, ry = rx, rot = 0) {
+  g.fillStyle = color; g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, 7); g.fill();
+}
+function limb(color, w, ...p) {
+  g.strokeStyle = color; g.lineWidth = w; g.lineCap = g.lineJoin = 'round';
+  g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke();
+}
+function ridge(color, off, base, amp, f) {
+  g.fillStyle = color; g.beginPath(); g.moveTo(0, VH);
+  for (let x = 0; x <= VW + 14; x += 14) {
+    const u = (x + off) * f;
+    g.lineTo(x, base - amp * (Math.sin(u) * .5 + Math.sin(u * 2.3 + 1) * .3 + .6));
+  }
+  g.lineTo(VW + 14, VH); g.fill();
+}
+function each(off, gap, pad, fn) {
+  for (let i = Math.floor((off - pad) / gap); i * gap < off + VW + pad; i++) fn(i * gap - off + rand(i) * gap * .5, i);
+}
+function palm(color, x, y, h, lean) {
+  limb(color, h * .06, x, y, x + lean * .4, y - h * .5, x + lean, y - h);
+  g.lineWidth = h * .045;
+  for (let k = 0; k < 7; k++) {
+    const a = Math.PI * (k / 6), c = Math.cos(a) * h * .36;
+    g.beginPath(); g.moveTo(x + lean, y - h);
+    g.quadraticCurveTo(x + lean + c * .6, y - h - h * .2 * (Math.sin(a) + .4), x + lean + c, y - h + h * (.14 - .2 * Math.sin(a))); g.stroke();
+  }
+}
+function longneck(color, x, y, s) {
+  const b = Math.sin(time * .9 + x * .002) * 3;
+  g.save(); g.translate(x, y); g.scale(s, s);
+  for (const [l, k] of [[-22, 0], [-12, 2], [14, 1], [24, 3]]) limb(color, 9, l, -28, l + Math.sin(time * 1.6 + k * 1.6) * 5, 4);
+  g.fillStyle = color;
+  blob([[-90, -22], [-50, -40], [-24, -54], [10, -56], [34, -62], [52, -98 + b], [62, -122 + b], [80, -124 + b], [84, -114 + b], [68, -110 + b], [58, -78 + b], [46, -40], [22, -22], [-22, -22], [-50, -30]]);
+  g.fill(); g.restore();
+}
+function backdrop(S) {
+  const [top, low, sun, far, mid, near] = S;
+  let q = g.createLinearGradient(0, 0, 0, GY);
+  q.addColorStop(0, rgb(top)); q.addColorStop(1, rgb(low));
+  g.fillStyle = q; g.fillRect(0, 0, VW, VH);
+  const night = Math.max(0, 1 - (top[0] + top[1] + top[2]) / 280);
+  if (night) for (let i = 0; i < 60; i++)
+    disc(`rgba(255,255,255,${night * (.4 + .5 * rand(i + 9))})`, rand(i) * VW, rand(i + 99) * GY * .7, .7 + rand(i + 5));
+  const sx = VW * .78, sy = GY - 190;
+  disc(rgb(sun, .16), sx, sy, 78); disc(rgb(sun, .22), sx, sy, 58); disc(rgb(sun), sx, sy, 40);
+
+  const o = dist * .03;
+  each(o * 1.6, 300, 160, (x, i) => {
+    const y = GY - 230 - rand(i + 3) * (VH * .3);
+    for (const [a, b, r] of [[-34, 4, 34], [0, 0, 50], [42, 5, 30]]) disc(rgb(low, .45), x + a, y + b, r, r * .3);
+  });
+
+  // Volcano
+  const W = VW + 700, vx = ((VW * .34 - o) % W + W) % W, vy = GY - 176;
+  const cx = vx > VW + 350 ? vx - W : vx;
+  for (let i = 0; i < 9; i++) {
+    const t = (time * .07 + i / 9) % 1;
+    disc(rgb(far, .75 * (1 - t)), cx + t * 90 + Math.sin(i * 4) * 10, vy - t * 190, 12 + t * 46, 10 + t * 32);
+  }
+  const vol = rgb(far);
+  g.fillStyle = vol; g.beginPath(); g.moveTo(cx - 270, GY);
+  g.quadraticCurveTo(cx - 70, GY - 50, cx - 34, vy); g.lineTo(cx + 34, vy); g.quadraticCurveTo(cx + 80, GY - 50, cx + 270, GY); g.fill();
+  g.fillStyle = rgb(mid, .4); g.beginPath(); g.moveTo(cx - 270, GY);
+  g.quadraticCurveTo(cx - 70, GY - 50, cx - 34, vy); g.lineTo(cx - 10, vy); g.quadraticCurveTo(cx - 20, GY - 60, cx - 60, GY); g.fill();
+  disc('#ffd23f', cx, vy, 34, 6);
+  g.fillStyle = '#ff7a3c'; g.beginPath(); g.moveTo(cx - 6, vy + 3);
+  g.quadraticCurveTo(cx + 8, vy + 40, cx + 2, vy + 78); g.quadraticCurveTo(cx + 12, vy + 98, cx + 22, vy + 70);
+  g.quadraticCurveTo(cx + 26, vy + 30, cx + 24, vy + 3); g.fill();
+
+  ridge(rgb(far.map((v, i) => mix(v, mid[i], .45))), dist * .08, GY - 28, 60, .009);
+  each(dist * .13, 760, 160, (x, i) => longneck(rgb(mid), x, GY - 20, .85 + rand(i + 2) * .4));
+  ridge(rgb(mid), dist * .16, GY + 2, 34, .013);
+  each(dist * .28, 190, 90, (x, i) => palm(rgb(near), x, GY + 4, 95 + rand(i + 4) * 80, (rand(i + 7) - .5) * 50));
+  ridge(rgb(near), dist * .28, GY + 6, 15, .03);
+}
+function ground(S) {
+  g.fillStyle = rgb(S[6]); g.fillRect(0, GY, VW, VH - GY);
+  g.fillStyle = rgb(S[7]); g.fillRect(0, GY, VW, 5);
+  each(dist, 74, 40, (x, i) => {
+    const y = GY + 16 + rand(i + 1) * (VH - GY - 24);
+    disc(rgb(S[5], .9), x, y, 8 + rand(i + 6) * 18, 2.5);
+  });
+  each(dist, 420, 60, (x, i) => { // fossils and footprints in the soil
+    const y = GY + 46;
+    if (i % 2) for (let k = 0; k < 5; k++) limb(rgb(S[7], .28), 3, x + k * 9, y - 9 + k, x + k * 9 + 5, y, x + k * 9, y + 9 - k);
+    else { disc(rgb(S[7], .28), x, y, 12); disc(rgb(S[6]), x + 2, y + 1, 8); disc(rgb(S[7], .28), x + 3, y + 1, 4); }
+  });
+}
+function cycad(x, h, sway) {
+  limb('#7a4a2c', 13, x, 0, x, -h * .55); limb('#a86c3d', 5, x + 3, -2, x + 3, -h * .55);
+  for (const [k, c] of [[0, '#1f7a4c'], [1, '#54c06a']])
+    for (let i = 0; i < 6; i++) {
+      const a = Math.PI * ((i + k * .5) / 5.5), r = 24 - k * 4;
+      g.strokeStyle = c; g.lineWidth = 6 - k * 2; g.beginPath(); g.moveTo(x, -h * .55);
+      g.quadraticCurveTo(x + Math.cos(a) * r * .7, -h * .7 - Math.sin(a) * 22, x + Math.cos(a) * r + sway, -h * .52 - Math.sin(a) * h * .48); g.stroke();
+    }
+}
+function obstacle(o) {
+  g.save(); g.translate(o.x, GY + 3);
+  const sway = Math.sin(time * 2 + o.seed) * 1.5;
+  if (o.y === 0) disc('#0003', o.w / 2, 0, o.w * .62, 5);
+  if (o.kind === 'rock') {
+    poly('#8a7f9c', -4, 0, 2, -20, 14, -34, 30, -31, 42, -16, 45, 0);
+    poly('#c9c0d3', 2, -20, 14, -34, 30, -31, 24, -20, 10, -15);
+    poly('#655a7a', 24, -20, 30, -31, 42, -16, 45, 0, 28, 0);
+  } else if (o.kind === 'log') {
+    g.fillStyle = '#7a4a2c'; g.beginPath(); g.roundRect(-2, -33, 66, 33, 12); g.fill();
+    g.fillStyle = '#a86c3d'; g.beginPath(); g.roundRect(4, -33, 54, 9, 5); g.fill();
+    limb('#5a331f', 2.5, 8, -15, 40, -15); limb('#5a331f', 2.5, 18, -8, 46, -8);
+    disc('#e8b87a', 62, -16.5, 9, 16); disc('#b97b45', 62, -16.5, 5.5, 10); disc('#e8b87a', 62, -16.5, 2.5, 5);
+    disc('#54c06a', 16, -33, 13, 4);
+  } else if (o.kind === 'cycad') cycad(13, 60, sway);
+  else if (o.kind === 'grove') { cycad(12, 50, sway); cycad(60, 52, -sway); cycad(36, 62, sway); }
+  else { // pterosaur, flying left
+    const f = Math.sin(time * 11 + o.seed), y = -o.y - 12;
+    poly('#9c3d2a', 20, y, 34, y, 44, y - 26 * f - 6, 30, y - 34 * f);
+    poly('#e2603d', 18, y - 3, 40, y, 62, y - 20 * f, 34, y - 38 * f - 2);
+    blob([[2, y - 5], [18, y - 8], [38, y - 6], [58, y + 2], [36, y + 7], [16, y + 6]]); g.fillStyle = '#f59a4c'; g.fill();
+    poly('#ffd23f', -22, y + 5, 2, y - 8, 6, y + 3); poly('#e2603d', 2, y - 9, 24, y - 19, 12, y - 2);
+    disc('#2d1238', 4, y - 4, 2);
+  }
+  g.restore();
+}
+function egg(e) {
+  const y = GY - e.y + Math.sin(time * 4 + e.x * .02) * 3;
+  disc('#ffd23f44', e.x, y, 17, 20);
+  disc('#d9b98c', e.x, y, 10, 13); disc('#fff1d6', e.x - 1.2, y - 1.2, 8.6, 11.4);
+  disc('#e8504a', e.x - 3, y - 3, 2); disc('#e8504a', e.x + 3, y + 1, 2.4); disc('#e8504a', e.x - 2, y + 6, 1.6);
+}
+
+// Dinosaur outline standing and ducking; the drawing blends between the two
+const STAND = [[-72, -58], [-40, -50], [-16, -62], [2, -62], [10, -80], [20, -93], [36, -92], [54, -86], [58, -72], [46, -64], [30, -66], [27, -54], [26, -38], [10, -23], [-10, -23], [-30, -36]];
+const DUCK  = [[-74, -34], [-42, -36], [-16, -46], [6, -46], [24, -47], [36, -55], [50, -54], [68, -48], [72, -35], [60, -27], [44, -28], [34, -26], [26, -18], [10, -13], [-10, -13], [-30, -24]];
+function dino() {
+  const c = d.crouch, air = d.y > 0, dead = mode === 'over', idle = mode === 'title';
+  const L = (a, b, e, f) => [mix(a, e, c), mix(b, f, c)];
+  const run = idle ? time * 9 : d.run;
+  disc('#0004', DINO_X, GY + 5, 34 * (1 - Math.min(.6, d.y / 260)), 5);
+  g.save();
+  g.translate(DINO_X, GY + 3 - d.y - (air || dead ? 0 : Math.abs(Math.sin(run)) * 3));
+  if (dead) g.rotate(-.12);
+  else if (air) g.rotate(Math.max(-.16, Math.min(.16, -d.vy / 5000)));
+  if (d.land > 0) g.scale(1.05, .94);
+
+  const hipY = mix(-34, -23, c), leg = (ph, dark) => {
+    const s = air ? (dark ? .7 : -.5) : Math.sin(run + ph), lift = air ? 7 : Math.max(0, Math.cos(run + ph)) * 12;
+    const fx = -4 + s * 19, fy = -4 - lift, col = dark ? '#0c6f68' : '#17b39b';
+    limb(col, 15, -6, hipY, 4 + s * 9, hipY * .55 - lift * .4);
+    limb(col, 8, 4 + s * 9, hipY * .55 - lift * .4, fx - 3, fy - 4, fx, fy);
+    limb(col, 7, fx, fy, fx + 11, fy + 1);
+    limb('#fff1d6', 3, fx + 13, fy + 2, fx + 15, fy + 2.5);
+  };
+  leg(Math.PI, true);
+  const wag = Math.sin(run * .5) * 5;
+  const pts = STAND.map((p, i) => L(p[0], p[1], DUCK[i][0], DUCK[i][1]));
+  pts[0][1] += wag;
+  // spines behind the back
+  for (let i = 1; i < 8; i++) {
+    const [x, y] = L(-46 + i * 7.6, -50 - i * 1.6 + (i < 2 ? 2 : 0), -46 + i * 9, -35 - i * 1.5);
+    poly('#ffd23f', x - 5, y + 6, x - 3, y - 8, x + 6, y + 5);
+  }
+  blob(pts); g.fillStyle = '#17b39b'; g.fill();
+  g.save(); g.clip();
+  // pale belly and throat, then stripes and a lit top edge
+  const B = [[-34, -30], [0, -34], [16, -42], [20, -62], [34, -70], [62, -72], [62, -50], [36, -10], [-20, -10]];
+  const E = [[-34, -18], [0, -23], [22, -27], [32, -34], [46, -36], [76, -36], [74, -14], [36, -4], [-20, -4]];
+  blob(B.map((p, i) => L(p[0], p[1], E[i][0], E[i][1]))); g.fillStyle = '#c9f2d0'; g.fill();
+  for (let i = 0; i < 5; i++) { const [x, y] = L(-40 + i * 11, -58 - i, -40 + i * 12, -44); limb('#0f8a80', 4.5, x, y, x - 3, y + 16 - i); }
+  blob(pts.map(([x, y]) => [x, y + .5])); g.strokeStyle = '#7fe8cf'; g.lineWidth = 2; g.stroke();
+  g.restore();
+  const [hx, hy] = L(0, 0, 14, 37);
+  // mouth
+  if (d.mouth > 0) { poly('#7a1838', 32 + hx, -73 + hy, 55 + hx, -78 + hy, 50 + hx, -62 + hy); for (let i = 0; i < 3; i++) poly('#fff', 38 + i * 5 + hx, -75 + hy - i, 42 + i * 5 + hx, -76 + hy - i, 40 + i * 5 + hx, -70 + hy); }
+  else { limb('#0c5f5a', 2.2, 34 + hx, -71 + hy, 44 + hx, -72 + hy, 53 + hx, -75 + hy); poly('#fff', 43 + hx, -72 + hy, 47 + hx, -73 + hy, 45 + hx, -68 + hy); }
+  disc('#0c5f5a', 51 + hx, -82 + hy, 1.5);
+  if (dead) { limb('#2d1238', 2.6, 27 + hx, -86 + hy, 34 + hx, -79 + hy); limb('#2d1238', 2.6, 34 + hx, -86 + hy, 27 + hx, -79 + hy); }
+  else if (time % 3.4 < .12) limb('#0c5f5a', 2.5, 27 + hx, -82 + hy, 35 + hx, -82 + hy);
+  else { disc('#fff', 31 + hx, -82 + hy, 5.4); disc('#2d1238', 32.6 + hx, -82 + hy, 3); disc('#fff', 33.6 + hx, -83.4 + hy, 1); }
+  leg(0, false);
+  const [ax, ay] = L(20, -48, 28, -22), wave2 = Math.sin(run) * 2;
+  limb('#0f8a80', 5.5, ax, ay, ax + 9, ay + 6 + wave2, ax + 14, ay + 1 + wave2);
+  g.restore();
+}
+function draw() {
+  const S = scenery();
+  g.setTransform(scale, 0, 0, scale, 0, 0);
+  if (shake > 0 && !calm.matches) g.translate((Math.random() - .5) * 16 * shake, (Math.random() - .5) * 16 * shake);
+  backdrop(S); ground(S);
+  eggs.forEach(egg); obs.forEach(obstacle); dino();
+  if (wave >= 0) for (let i = 0; i < 3; i++) {
+    g.strokeStyle = `rgba(255,241,214,${.8 - i * .22})`; g.lineWidth = 7 - i * 2;
+    g.beginPath(); g.arc(DINO_X + 40, GY - d.y - 72, Math.max(1, wave - i * 26), -.75, .75); g.stroke();
+  }
+  for (const b of bits) { g.globalAlpha = Math.min(1, b.life * 2); disc(b.c, b.x, GY - b.y, b.r); }
+  g.globalAlpha = 1;
+}
+
+// ---- Loop ----
+let last = 0, acc = 0;
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
+  if (mode !== 'paused') {
+    if (mode !== 'title' || !calm.matches) time += dt;
+    else time += dt * .0001;
+    if (mode === 'title' && !calm.matches) dist += dt * 60;
+    acc += dt;
+    while (acc >= STEP) { acc -= STEP; if (mode === 'play') step(STEP); }
+    stepBits(dt);
+  }
+  hud(); draw();
+  requestAnimationFrame(frame);
+}
+
+// ---- Input ----
+const JUMP_KEYS = ['Space', 'ArrowUp', 'KeyW'], DUCK_KEYS = ['ArrowDown', 'KeyS'];
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; // let the button act
+  if (JUMP_KEYS.includes(e.code) || (e.code === 'Enter' && mode !== 'play')) { e.preventDefault(); if (!e.repeat) press(); }
+  else if (DUCK_KEYS.includes(e.code)) { e.preventDefault(); d.down = true; }
+  else if (e.repeat) return;
+  else if (e.code === 'KeyR') roar();
+  else if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
+  else if (e.code === 'KeyM') $('mute').click();
+});
+addEventListener('keyup', e => {
+  if (JUMP_KEYS.includes(e.code)) release();
+  if (DUCK_KEYS.includes(e.code)) d.down = false;
+});
+cv.addEventListener('pointerdown', e => { e.preventDefault(); press(); });
+for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, release);
+$('duck').addEventListener('pointerdown', e => { $('duck').setPointerCapture(e.pointerId); d.down = true; });
+for (const t of ['pointerup', 'pointercancel']) $('duck').addEventListener(t, () => d.down = false);
+$('roar').addEventListener('pointerdown', roar);
+$('roar').addEventListener('click', roar);
+$('go').addEventListener('click', () => mode === 'paused' ? togglePause() : start());
+$('pause').addEventListener('click', togglePause);
+$('mute').addEventListener('click', () => {
+  muted = !muted; wakeAudio();
+  try { localStorage.setItem('dino-mute', muted ? '1' : '0'); } catch {}
+});
+// Give the keyboard back to the game once a button has been used
+document.addEventListener('click', e => e.target.closest('button')?.blur());
+document.addEventListener('contextmenu', e => e.preventDefault());
+const away = () => { if (mode === 'play') togglePause(); };
+addEventListener('blur', away);
+document.addEventListener('visibilitychange', () => document.hidden && away());
+addEventListener('resize', resize);
+
+resize(); reset(); show(); requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
