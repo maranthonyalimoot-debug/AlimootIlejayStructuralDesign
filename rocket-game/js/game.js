@@ -111,12 +111,12 @@
     hint('engine');
   }
 
-  const MISSIONS = { 2: Moon, 3: Mars, 4: House, 5: Shapes }; // mission 1 lives in this file
+  const MISSIONS = { 2: Moon, 3: Mars, 4: House, 5: Shapes, 6: Numbers, 7: Free }; // 7 is opened from the workshop // mission 1 lives in this file
   const tools = {
     tell, setPhase, confetti: () => confetti(),
     phase: () => phase, since: () => since, view: () => ({ W, H }),
     hintAct: on => $('act').classList.toggle('hint', on),
-    burst, puff: (x, y) => bits.push({ x, y, vx: (Math.random() - 0.5) * 300, vy: -Math.random() * 50, g: 30, r: 8 + Math.random() * 14, life: 0.9, max: 0.9, fill: '#dfe1ee' }),
+    burst, numeral: number, puff: (x, y) => bits.push({ x, y, vx: (Math.random() - 0.5) * 300, vy: -Math.random() * 50, g: 30, r: 8 + Math.random() * 14, life: 0.9, max: 0.9, fill: '#dfe1ee' }),
   };
   function play(which) {
     Sound.unlock();
@@ -231,7 +231,7 @@
       vy: 120 + Math.random() * 60, seed: Math.random() * 7, color: Math.floor(Math.random() * 3), r: 36 });
   }
 
-  const engineOn = () => ['cruise', 'quake', 'quake2'].includes(phase) || phase === 'fly' && sim.fuel > 0;
+  const engineOn = () => ['cruise', 'quake', 'quake2', 'blast'].includes(phase) || phase === 'fly' && sim.fuel > 0;
 
   // ---- Layout and drawing ------------------------------------------------
   let base = 0, padY = 0, centre = 0, size = 1;
@@ -316,7 +316,7 @@
     for (const b of bits) if (!b.world) bit(b, 0, 0);
 
     if (phase === 'fly' || phase === 'float') progress(climb);
-    if (phase === 'count' && countdown > 0) number(countdown);
+    if (phase === 'count' && countdown > 0) number(countdown, since % 0.95);
   }
 
   function bit(b, x, y) {
@@ -329,7 +329,7 @@
 
   // A picture of how far there is to go: the rocket climbs towards the star.
   function progress(k) {
-    const top = 48, bottom = H - 40, x = 36;
+    const top = 100, bottom = H - 40, x = 36;
     Draw.shape(c, 'rgba(255,255,255,.35)', p => p.roundRect(x - 8, top, 16, bottom - top, 8), 0);
     const y = bottom - (bottom - top - 26) * Math.min(1, k);
     Draw.shape(c, '#ff8fb1', p => p.roundRect(x - 8, y, 16, bottom - y, 8), 0);
@@ -337,14 +337,14 @@
     c.save(); c.translate(x, y + 14); c.scale(0.2, 0.2); Draw.rocket(c, { engine: rocket.engine, tanks: [] }, { time: 1, mood: 'ok' }); c.restore();
   }
 
-  function number(n) {
-    const k = calm.matches ? 1 : 1 + 0.5 * Math.max(0, 1 - (since % 0.95) * 5);
+  function number(n, age) {
+    const k = calm.matches ? 1 : 1 + 0.5 * Math.max(0, 1 - age * 5);
     c.save();
     c.translate(W > H ? W * 0.24 : W / 2, H * (W > H ? 0.45 : 0.27)); c.scale(k, k); // beside the rocket when there is no room above
     c.font = `800 ${Math.min(230, H * 0.32)}px "Baloo 2", system-ui, sans-serif`;
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
     c.lineWidth = 26; c.strokeStyle = Draw.INK; c.strokeText(n, 0, 0);
-    c.fillStyle = COLORS[3 - n]; c.fillText(n, 0, 0);
+    c.fillStyle = COLORS[(6 - n) % 3]; c.fillText(n, 0, 0);
     c.restore();
   }
 
@@ -360,8 +360,8 @@
   // Parts respond as soon as a finger lands: small hands press, drag and linger.
   // Keyboard presses arrive as clicks with detail 0.
   function press(button, action) {
-    button.addEventListener('pointerdown', e => { if (e.button === 0) { Sound.unlock(); action(); } });
-    button.addEventListener('click', e => { if (e.detail === 0) { Sound.unlock(); action(); } });
+    button.addEventListener('pointerdown', e => { if (e.button === 0) { Sound.unlock(); action(e); } });
+    button.addEventListener('click', e => { if (e.detail === 0) { Sound.unlock(); action(e); } });
   }
   function part(row, label, draw, action) {
     const b = document.createElement('button'), icon = document.createElement('canvas');
@@ -387,20 +387,52 @@
   $('playmars').addEventListener('click', () => play(3));
   $('playhouse').addEventListener('click', () => play(4));
   $('playshapes').addEventListener('click', () => play(5));
-  for (const kind of ['square', 'rectangle', 'triangle', 'circle']) press($('shape-' + kind), () => MISSIONS[mission].pick(kind));
+  for (const kind of ['square', 'rectangle', 'triangle', 'circle']) press($('shape-' + kind), e => MISSIONS[mission].pick(kind, e));
   for (const [id, plan] of Object.entries(Shapes.PLANS)) {
     const b = document.createElement('button'), icon = document.createElement('canvas'), g = icon.getContext('2d');
-    b.type = 'button'; b.className = 'tile'; b.id = 'plan-' + id; b.setAttribute('aria-label', 'Build a ' + plan.name);
+    b.type = 'button'; b.className = 'tile'; b.id = 'plan-' + id; b.setAttribute('aria-label', 'Build ' + plan.name);
     icon.width = icon.height = 300;
     g.translate(150, 282); g.scale(0.95, 0.95);
-    Draw.thing(g, plan.pieces, { built: plan.pieces.length, time: 1, smile: id === 'robot' });
+    Draw.thing(g, plan, { built: plan.pieces.length, time: 1, done: true, window: false });
     b.append(icon); $('plans').append(b);
     press(b, () => Shapes.choose(id));
   }
   press($('shape-brace'), () => House.brace());
   canvas.addEventListener('pointerdown', () => { if (mission === 4) House.brace(); }); // tapping the house works too
   $('again').addEventListener('click', () => play(mission));
-  $('next').addEventListener('click', () => play(mission % 5 + 1));
+  $('next').addEventListener('click', () => play(mission % 6 + 1));
+
+  { // The last workshop tile opens free building.
+    const b = document.createElement('button'), icon = document.createElement('canvas'), g = icon.getContext('2d');
+    b.type = 'button'; b.className = 'tile'; b.id = 'plan-free'; b.setAttribute('aria-label', 'Build anything');
+    icon.width = icon.height = 300;
+    for (const [kind, x, y, w, h, color, turn] of [['square', 92, 200, 92, 92, '#3f8cff', -0.2], ['triangle', 205, 100, 104, 90, '#ff5a4d', 0.25], ['circle', 92, 88, 88, 88, '#ffc928', 0], ['rectangle', 205, 212, 118, 54, '#35bf6b', -0.35]]) {
+      g.save(); g.translate(x, y); g.rotate(turn); Draw.piece(g, kind, w, h, color); g.restore();
+    }
+    b.append(icon); $('plans').append(b);
+    press(b, () => play(7));
+  }
+  press($('bin'), () => Free.clear());
+  press($('show'), () => Free.show());
+  canvas.addEventListener('pointerdown', e => {
+    if (mission === 7) Free.grab(e);
+    if (mission === 6) Numbers.touch(e.clientX, e.clientY);
+  });
+  addEventListener('pointermove', e => { if (mission === 7) Free.drag(e); });
+  for (const type of ['pointerup', 'pointercancel']) addEventListener(type, e => { if (mission === 7) Free.drop(e); });
+
+  $('playnumbers').addEventListener('click', () => play(6));
+  [...$('numbers').children].forEach((b, i) => press(b, () => Numbers.pick(i)));
+
+  $('home').addEventListener('click', () => {
+    Sound.unlock(); Sound.engine(false); window.speechSynthesis?.cancel();
+    mission = 1; document.body.dataset.mission = 1;
+    rocket.engine = null; rocket.tanks = []; markEngine();
+    alt = 0; chute = 0; sim = null; arrived = false; mood = 'ok'; bits = []; floaters = [];
+    fingers.clear();
+    $('caption').textContent = '';
+    setPhase('title');
+  });
 
   // Mission 3: the rocket goes wherever a finger is.
   for (const type of ['pointerdown', 'pointermove']) canvas.addEventListener(type, e => {

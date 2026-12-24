@@ -1,21 +1,36 @@
 // Mission 5, the shape workshop: choose something to build, then find its shapes.
 // `game` is the set of shared helpers that game.js passes in.
 const Shapes = (() => {
-  // Each piece is [shape, x, y, width, height, colour], measured from the ground at
+  // Each piece is [shape, x, y, width, height, colour, turn], measured from the ground at
   // the middle, with y going up. Pieces are listed in the order they are asked for,
   // which is also back to front. To add something new to build, add it here.
+  // `photo` is the piece that becomes Theo's window; `trick` is what it does when finished.
   const RED = '#ff5a4d', BLUE = '#3f8cff', GOLD = '#ffc928', WHITE = '#fbfcff', GREEN = '#35bf6b', ORANGE = '#ff8a3d', PURPLE = '#a56bf0', GREY = '#c7d0e4';
+  const SKY = '#8fb4ea', PINK = '#ff9fc0', LEFT = -Math.PI / 2;
   const PLANS = {
-    rocket: { name: 'rocket', cheer: 'Whoosh! What a rocket!', pieces: [
+    rocket: { name: 'a rocket', cheer: 'Whoosh! What a rocket!', trick: 'fly', photo: 5, pieces: [
       ['rectangle', 0, 120, 92, 150, WHITE], ['triangle', 0, 232, 92, 74, RED], ['square', 0, 23, 46, 46, GREY],
       ['triangle', -72, 77, 50, 64, BLUE], ['triangle', 72, 77, 50, 64, BLUE], ['circle', 0, 145, 56, 56, GOLD]] },
-    rover: { name: 'Moon car', cheer: 'Beep beep! What a Moon car!', pieces: [
+    dinosaur: { name: 'a dinosaur', cheer: 'Roar! What a dinosaur!', trick: 'stomp', eyes: true, mouth: [100, 212, 9], pieces: [
+      ['rectangle', -30, 30, 32, 60, GREEN], ['rectangle', 38, 30, 32, 60, GREEN], ['triangle', -88, 88, 58, 74, GREEN, LEFT],
+      ['triangle', -28, 137, 38, 32, GOLD], ['triangle', 14, 137, 38, 32, GOLD], ['rectangle', 4, 90, 124, 66, GREEN],
+      ['rectangle', 62, 152, 36, 118, GREEN], ['square', 80, 220, 66, 66, GREEN], ['circle', 88, 230, 24, 24, WHITE]] },
+    train: { name: 'a train', cheer: 'Choo choo! What a train!', trick: 'drive', photo: 4, pieces: [
+      ['square', -66, 100, 92, 92, BLUE], ['triangle', -66, 166, 116, 40, GOLD], ['rectangle', 72, 140, 28, 56, GREY],
+      ['rectangle', 44, 86, 128, 62, RED], ['circle', -66, 106, 52, 52, WHITE], ['circle', -72, 30, 60, 60, PURPLE], ['circle', 6, 30, 60, 60, PURPLE], ['circle', 76, 30, 60, 60, PURPLE]] },
+    cat: { name: 'a cat', cheer: 'Meow! What a cat!', trick: 'dance', eyes: true, mouth: [0, 142, 9], pieces: [
+      ['rectangle', 72, 58, 24, 96, ORANGE, 0.45], ['square', 0, 54, 108, 108, ORANGE], ['triangle', -38, 212, 50, 54, ORANGE], ['triangle', 38, 212, 50, 54, ORANGE],
+      ['circle', 0, 160, 124, 124, ORANGE], ['circle', -24, 172, 28, 28, WHITE], ['circle', 24, 172, 28, 28, WHITE], ['triangle', 0, 151, 20, 15, PINK, Math.PI]] },
+    rover: { name: 'a Moon car', cheer: 'Beep beep! What a Moon car!', trick: 'drive', pieces: [
       ['rectangle', 0, 74, 220, 62, ORANGE], ['square', -34, 142, 74, 74, BLUE], ['triangle', 62, 127, 74, 44, GOLD],
       ['circle', -64, 34, 68, 68, GREY], ['circle', 64, 34, 68, 68, GREY]] },
-    robot: { name: 'robot', cheer: 'Beep boop! What a robot!', pieces: [
+    elephant: { name: 'an elephant', cheer: 'Toot toot! What an elephant!', trick: 'stomp', eyes: true, pieces: [
+      ['rectangle', -80, 36, 42, 72, SKY], ['rectangle', 20, 36, 42, 72, SKY], ['rectangle', -28, 122, 152, 108, SKY],
+      ['rectangle', 106, 88, 30, 104, SKY], ['square', 76, 164, 92, 92, SKY], ['circle', 40, 164, 72, 72, PINK], ['circle', 94, 178, 24, 24, WHITE]] },
+    robot: { name: 'a robot', cheer: 'Beep boop! What a robot!', trick: 'dance', eyes: true, mouth: [0, 190, 13], pieces: [
       ['rectangle', -28, 30, 32, 60, GREY], ['rectangle', 28, 30, 32, 60, GREY], ['square', 0, 112, 106, 106, GREEN],
       ['square', 0, 204, 78, 78, PURPLE], ['triangle', 0, 265, 58, 44, RED], ['circle', -18, 210, 26, 26, WHITE], ['circle', 18, 210, 26, 26, WHITE]] },
-    castle: { name: 'castle', cheer: 'Hooray! What a castle!', pieces: [
+    castle: { name: 'a castle', cheer: 'Hooray! What a castle!', trick: 'bounce', photo: 5, pieces: [
       ['square', 0, 58, 116, 116, GOLD], ['rectangle', -84, 80, 62, 160, PURPLE], ['rectangle', 84, 80, 62, 160, PURPLE],
       ['triangle', -84, 190, 84, 60, RED], ['triangle', 84, 190, 84, 60, RED], ['circle', 0, 66, 56, 56, WHITE]] },
   };
@@ -42,7 +57,7 @@ const Shapes = (() => {
     built = 0; wrong = 0; idle = 0; squash = 0;
     Sound.snap(2);
     game.setPhase('craft');
-    game.tell(question(), `Let's build a ${plan.name}! ${question()}`);
+    game.tell(question(), `Let's build ${plan.name}! ${question()}`);
   }
 
   function pick(shape) {
@@ -96,10 +111,11 @@ const Shapes = (() => {
 
     // Each finished thing has its own trick, and always ends up back where it was built.
     let x = 0, y = 0, turn = 0;
-    if (alive && id === 'rocket') y = -Math.sin(alive * Math.PI) * H * 1.05;
-    if (alive && id === 'rover') x = alive < 0.5 ? alive * 2 * W : (alive - 1) * 2 * W;
-    if (alive && id === 'robot') { turn = wave * 0.12; y = -Math.abs(wave) * 24; }
-    if (alive && id === 'castle') y = -Math.abs(wave) * 7;
+    if (alive && plan.trick === 'fly') y = -Math.sin(alive * Math.PI) * H * 1.05;
+    if (alive && plan.trick === 'drive') x = alive < 0.5 ? alive * 2 * W : (alive - 1) * 2 * W;
+    if (alive && plan.trick === 'dance') { turn = wave * 0.12; y = -Math.abs(wave) * 24; }
+    if (alive && plan.trick === 'stomp') { turn = wave * 0.05; y = -Math.abs(wave) * 14; x = Math.sin(alive * Math.PI * 2) * 60 * size; }
+    if (alive && plan.trick === 'bounce') y = -Math.abs(wave) * 7;
 
     if (W > 640) {
       const tx = cx + 185 * size, up = alive && !calm ? Math.abs(Math.sin(time * 4)) * 26 : 0;
@@ -111,16 +127,16 @@ const Shapes = (() => {
     Draw.shadow(c, cx + x, floor + 3, Math.max(20, (118 + y * 0.3) * size));
     c.save();
     c.translate(cx + x, floor + y); c.rotate(turn); c.scale(size, size);
-    if (alive && id === 'rocket') Draw.flame(c, 1, time);
-    Draw.thing(c, plan.pieces, { built, squash, next: phase === 'craft' && !flying ? built : -1, time,
-      photo: built === plan.pieces.length && ['rocket', 'castle'].includes(id), smile: built === plan.pieces.length && id === 'robot' });
+    if (alive && plan.trick === 'fly') Draw.flame(c, 1, time);
+    Draw.thing(c, plan, { built, squash, next: phase === 'craft' && !flying ? built : -1, time,
+      done: built === plan.pieces.length });
     c.restore();
 
     if (flying) {
-      const [kind, px, py, w, h, color] = plan.pieces[built], t = flying.t;
+      const [kind, px, py, w, h, color, angle = 0] = plan.pieces[built], t = flying.t;
       c.save();
       c.translate(flying.x + (cx + px * size - flying.x) * t, flying.y + (floor - py * size - flying.y) * t - Math.sin(t * Math.PI) * 60);
-      c.scale(size, size);
+      c.scale(size, size); c.rotate(angle * t);
       Draw.piece(c, kind, w, h, color);
       c.restore();
     }

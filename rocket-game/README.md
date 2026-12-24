@@ -8,7 +8,9 @@ In mission 3 the rocket follows a finger to Mars: catch five fuel tanks and go a
 
 In mission 4 the child matches a square, a square, a triangle and a circle to build a Moon house. A moonquake makes the square frames lean; two X braces turn them into triangles, and the next quake barely moves them.
 
-Mission 5 is a shape workshop: choose a rocket, Moon car, robot or castle, find each shape, and watch it come to life. To add another thing to build, add its pieces to `PLANS` in `js/shapes.js`.
+Mission 5 is a shape workshop: choose one of eight things, find each shape, and watch it come to life. To add another thing to build, add its pieces to `PLANS` in `js/shapes.js`. The ninth tile is free building (`js/free.js`): drag shapes anywhere, tap one to change its colour, drop it back on the shapes to put it away.
+
+Mission 6 is a number game (`js/numbers.js`): touch things to count them, then find the number. Five right answers fuel and launch the rocket. It counts to 5, then to 7, then to 10, as the game is finished again.
 
 Nothing needs reading: instructions are spoken, and the next thing to press hops. A rocket that fails is never a crash. It either won't lift (needs a bigger engine) or floats home by parachute (needs more fuel).
 

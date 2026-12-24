@@ -355,8 +355,7 @@ const Draw = (() => {
     c.save(); c.translate(36, -93); star(c, 14, '#ffd23f'); c.restore();
   }
 
-  function moonscape(c, w, h, y) {
-    sky(c, w, h, 1);
+  function earth(c, w, h) {
     const r = Math.min(62, w * 0.13, h * 0.13), ex = w * 0.17, ey = Math.max(h * 0.24, r + 60);
     circle(c, ex, ey, r * 1.18, 'rgba(120,200,255,.22)'); // home, far away
     c.save(); c.beginPath(); c.arc(ex, ey, r, 0, 7); c.clip();
@@ -368,6 +367,11 @@ const Draw = (() => {
     oval(c, ex + r * 0.1, ey - r * 0.95, r * 0.6, r * 0.2, '#fff');
     oval(c, ex + r * 0.95, ey + r * 0.4, r * 0.7, r * 1.2, 'rgba(15,20,80,.35)');
     c.restore();
+  }
+
+  function moonscape(c, w, h, y, withEarth = true) {
+    sky(c, w, h, 1);
+    if (withEarth) earth(c, w, h);
     shape(c, '#7f86b5', p => { p.moveTo(-10, h); p.lineTo(-10, y - 30); p.bezierCurveTo(w * 0.15, y - 95, w * 0.25, y - 60, w * 0.4, y - 34); p.bezierCurveTo(w * 0.6, y - 60, w * 0.75, y - 110, w + 10, y - 46); p.lineTo(w + 10, h); }, 0);
     const g = c.createLinearGradient(0, y - 30, 0, h);
     g.addColorStop(0, '#e9eaf4'); g.addColorStop(1, '#b3b8d3');
@@ -512,27 +516,28 @@ const Draw = (() => {
   }
 
   // A thing made of pieces, standing on y = 0, with dashed gaps for the missing ones.
-  function thing(c, pieces, o) {
-    pieces.forEach(([kind, x, y, w, h, color], i) => {
+  function thing(c, plan, o) {
+    const { pieces, mouth } = plan;
+    pieces.forEach(([kind, x, y, w, h, color, turn = 0], i) => {
       if (i >= o.built) return;
       const k = i === o.built - 1 ? o.squash || 0 : 0;
-      c.save(); c.translate(x, -y); c.scale(1 + k * 0.12, 1 - k * 0.12);
+      c.save(); c.translate(x, -y); c.scale(1 + k * 0.12, 1 - k * 0.12); c.rotate(turn);
       piece(c, kind, w, h, color);
-      if (kind === 'circle' && o.photo) { // Theo looks out of the finished window
+      if (o.done && o.window !== false && plan.photo === i) { // Theo looks out of the finished window
         const r = w * 0.4;
         circle(c, 0, 0, r, '#ffe9a0', 3);
         c.save(); c.beginPath(); c.arc(0, 0, r - 1, 0, 7); c.clip();
         if (hasPhoto()) c.drawImage(photo, -r, -r * 1.03, r * 2, r * 2.06); else { c.scale(r / 31, r / 31); theo(c, 'happy', o.time); }
         c.restore();
       }
-      if (kind === 'circle' && o.smile) circle(c, 0, 0, 6.5, INK);
+      if (o.done && plan.eyes && kind === 'circle' && w < 30) circle(c, 0, 0, 6.5, INK);
       c.restore();
     });
-    if (o.smile) { c.beginPath(); c.arc(0, -190, 13, 0.3, Math.PI - 0.3); c.lineWidth = 4; c.lineCap = 'round'; c.strokeStyle = INK; c.stroke(); }
-    pieces.forEach(([kind, x, y, w, h], i) => {
+    if (o.done && mouth) { c.beginPath(); c.arc(mouth[0], -mouth[1], mouth[2], 0.3, Math.PI - 0.3); c.lineWidth = 4; c.lineCap = 'round'; c.strokeStyle = INK; c.stroke(); }
+    pieces.forEach(([kind, x, y, w, h, , turn = 0], i) => {
       if (i < o.built) return;
       const now = i === o.next, onTop = kind === 'circle' && w < 60; // small circles sit on pale pieces
-      c.save(); c.translate(x, -y);
+      c.save(); c.translate(x, -y); c.rotate(turn);
       c.setLineDash([12, 9]);
       c.beginPath(); edge[kind](c, w, h);
       c.fillStyle = now ? `rgba(255,255,255,${0.42 + 0.2 * Math.sin(o.time * 5)})` : 'rgba(255,255,255,.07)'; c.fill();
