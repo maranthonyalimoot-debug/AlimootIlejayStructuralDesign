@@ -368,7 +368,7 @@ def pm(b, fc, fy, rho, n=5):
 
 
 def design(a):
-    m = a.m; fy = m['mat']['RebarGr60']['FY']
+    m = a.m; fy = next(v['FY'] for v in m['mat'].values() if 'FY' in v)
     cb = [c for c in m['design'] if all(x in a.F for x in m['combo'][c])]
     ncomb = len(cb)
     if a.shell:
@@ -487,7 +487,7 @@ def design(a):
 
 def wall_design(a):
     """Each pier as a rectangle with uniform vertical bars (ACI 318M-14 Ch. 18), forces at the foot of each storey."""
-    m = a.m; fy = m['mat']['RebarGr60']['FY']; out = {}; hw = a.z[a.names[-1]]
+    m = a.m; fy = next(v['FY'] for v in m['mat'].values() if 'FY' in v); out = {}; hw = a.z[a.names[-1]]
     cb = [c for c in m['design'] if all(x in a.P for x in m['combo'][c])]
     du = .7 * next(iter(m['seis'].values()))['R'] * max(max(abs(a.D[f'EQ{d}{i}'][n][ax]) for (st, p), n in a.node.items() if st == a.names[-1]) for ax, d in enumerate('XY') for i in (2, 3)) / hw
     for (p, st), panels in a.pier.items():

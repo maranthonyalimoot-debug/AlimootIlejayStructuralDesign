@@ -23,6 +23,8 @@ STAIR = (6.5, 4.8)   # kPa on plan: dead, live
 #            SDL  live  pattern
 USES = {
     'RESIDENTIAL':  (2.8, 1.9, 'LLR'),
+    'HOUSE FLOOR':  (1.6, 1.9, 'LLR'),     # partitions are modelled as line loads
+    'METAL ROOF':   (0.46, 1.0, 'LROOF'),  # plus 0.24 from the 10 mm load panel = 0.70 dead
     'HALLWAY':      (1.6, 4.8, 'LLNR'),
     'BALCONY':      (1.6, 2.9, 'LLR'),
     'OFFICE':       (2.6, 2.4, 'LLR'),
@@ -32,7 +34,7 @@ USES = {
     'CANOPY':       (0.6, 1.0, 'LROOF'),
     'MECH DECK':    (2.0, 4.8, 'LLNR'),
 }
-CONC = {4: ('4000Psi', 27580), 5: ('5000Psi', 34470)}
+CONC = {3: ('3000Psi', 20680), 4: ('4000Psi', 27580), 5: ('5000Psi', 34470)}
 BARS = [(10, 78.54), (12, 113.1), (16, 201.1), (20, 314.2), (25, 490.9), (28, 615.8), (32, 804.2)]
 
 
@@ -45,6 +47,7 @@ class Model:
         s.sections, s.slabs, s.diaphs = {}, {}, []
         s.walls, s.wsec, s.piers, s.heads = [], {}, [], set()     # shear walls; heads = beams cast inside a wall
         s.CT = SITE['CT']
+        s.grade = 60                                        # rebar grade
 
     def H(s, st):                           # storey height above a floor, 0 at roof
         names = [n for n, _ in s.stories]
@@ -120,9 +123,10 @@ class Model:
             w(f'  MATERIAL  "{n}"    TYPE "Concrete"    WEIGHTPERVOLUME 24')
             w(f'  MATERIAL  "{n}"    SYMTYPE "Isotropic"  E {4700 * math.sqrt(k / 1000) * 1000:.0f}  U 0.2  A 9.9E-06')
             w(f'  MATERIAL  "{n}"    FC {k}')
-        w('  MATERIAL  "RebarGr60"    TYPE "Rebar"    GRADE "Grade 60"    WEIGHTPERVOLUME 76.97286')
-        w('  MATERIAL  "RebarGr60"    SYMTYPE "Uniaxial"  E 199948000  A 1.17E-05')
-        w('  MATERIAL  "RebarGr60"  FY 413680  FU 620520 FYE 455048  FUE 682572')
+        g, (fy, fu, fye, fue) = f'RebarGr{s.grade}', {60: (413680, 620520, 455048, 682572), 40: (275790, 367328, 322670, 430119)}[s.grade]
+        w(f'  MATERIAL  "{g}"    TYPE "Rebar"    GRADE "Grade {s.grade}"    WEIGHTPERVOLUME 76.97286')
+        w(f'  MATERIAL  "{g}"    SYMTYPE "Uniaxial"  E 199948000  A 1.17E-05')
+        w(f'  MATERIAL  "{g}"  FY {fy}  FU {fu} FYE {fye}  FUE {fue}')
         sec('REBAR DEFINITIONS')
         for d, a in BARS: w(f'  REBARDEFINITION  "{d}d"  AREA  {a * 1e-6:.7g} DIA  {d / 1000:g} ')
         sec('FRAME SECTIONS')
@@ -130,16 +134,16 @@ class Model:
             w(f'  FRAMESECTION  "{n}"  MATERIAL "{CONC[fc][0]}"  SHAPE "Concrete Rectangular"  D {h:g} B {b:g} NOTIONALUSERVALUE 0.1 ')
         sec('CONCRETE SECTIONS')
         for n, (k, b, h, fc) in sorted(s.sections.items()):
-            head = f'  CONCRETESECTION  "{n}"  LONGBARMATERIAL "RebarGr60"  CONFINEBARMATERIAL "RebarGr60"  '
+            head = f'  CONCRETESECTION  "{n}"  LONGBARMATERIAL "RebarGr{s.grade}"  CONFINEBARMATERIAL "RebarGr{s.grade}"  '
             if k == 'C':
-                nb = max(3, round((h - 0.1) / 0.15) + 1)
+                nb = max(3, round((h - 0.1) / 0.15) + 1); ab = 0.0004909 if h > .35 else 0.0002011
                 w(head + f'TYPE "Column"  PATTERN "R-{nb}-{nb}"  TRANSREINF "TIES"  DESIGNCHECK "DESIGN"  COVER 0.04 '
-                  f'LONGBARAREA 0.0004909 CONFINEBARAREA 0.0001131 CONFINEBARSPACING 0.1 NUMCONFINEBARS3 {nb} NUMCONFINEBARS2 {nb} ')
+                  f'LONGBARAREA {ab} CONFINEBARAREA 0.0001131 CONFINEBARSPACING 0.1 NUMCONFINEBARS3 {nb} NUMCONFINEBARS2 {nb} ')
             else:
                 w(head + 'TYPE "Beam"  COVERTOP 0.065 COVERBOTTOM 0.065 ATI 0 ABI 0 ATJ 0 ABJ 0 ')
         sec('SLAB PROPERTIES')
         for n, (t, fc) in sorted(s.slabs.items()):
-            w(f'  SHELLPROP  "{n}"  PROPTYPE  "Slab"  MATERIAL "{CONC[fc][0]}"  MODELINGTYPE "ShellThin"  SLABTYPE "Slab"  SLABTHICKNESS {t:g} NOTIONALUSERVALUE 0.1 ')
+            w(f'  SHELLPROP  "{n}"  PROPTYPE  "Slab"  MATERIAL "{CONC[fc][0]}"  MODELINGTYPE "{'ShellThin' if t > .05 else 'Membrane'}"  SLABTYPE "Slab"  SLABTHICKNESS {t:g} NOTIONALUSERVALUE 0.1 ')
         if s.walls:
             sec('WALL PROPERTIES')
             for n, (t, fc) in sorted(s.wsec.items()):
@@ -566,10 +570,39 @@ def mix03():
                             walls=[('Y', 2, 2), ('Y', 4, 2), ('Y', 6, 2), ('X', 2, 1), ('X', 5, 1), ('X', 2, 4), ('X', 5, 4)]))
 
 
+def house03():
+    """Two-storey detached house: narrow front with the right bay stepped forward, concrete porch canopy, metal roof with 1 m eaves."""
+    m = Model('HOUSE-03', 'Two-storey detached house with porch canopy and metal roof', [-2.4, 0, 3, 6.6], [-1.5, 0, 0.9, 4.2, 8], [('2F', 3.0), ('ROOF', 2.8)])
+    m.grade = 40
+    B, Bs, C, eave = (250, 400), (200, 350), (300, 300), 1.0
+    cols = [(0, .9), (0, 4.2), (0, 8), (3, 0), (3, 4.2), (3, 8), (6.6, 0), (6.6, 4.2), (6.6, 8)]
+    for st, _ in m.stories:
+        g = {}
+        for x, y in cols + ([(-2.4, -1.5), (-2.4, .9), (3, -1.5)] if st == '2F' else []): m.col(x, y, st, C, 3)
+        for a in ((0, .9, 0, 4.2), (0, 4.2, 0, 8), (3, 0, 3, 4.2), (3, 4.2, 3, 8), (6.6, 0, 6.6, 4.2), (6.6, 4.2, 6.6, 8),
+                  (0, .9, 3, .9), (3, 0, 6.6, 0), (0, 4.2, 3, 4.2), (3, 4.2, 6.6, 4.2), (0, 8, 3, 8), (3, 8, 6.6, 8)): g[a] = m.beam(*a, st, B, fc=3)
+        if st == '2F':
+            for a in ((-2.4, -1.5, 3, -1.5), (-2.4, -1.5, -2.4, .9), (-2.4, .9, 0, .9), (3, -1.5, 3, 0)): m.beam(*a, st, (250, 350), fc=3)   # porch
+            m.beam(0, -1.5, 0, .9, st, Bs, 'B', 3)
+            for x0, x1 in ((-2.4, 0), (0, 3)): m.slab(x0, -1.5, x1, .9, st, 100, 'CANOPY', fc=3)
+            b = m.beam(0, 6.3, 3, 6.3, st, Bs, 'B', 3)                          # stair 3.0 x 2.1 m behind the left bay
+            m.slab(0, .9, 3, 4.2, st, 125, 'HOUSE FLOOR', fc=3); m.slab(0, 6.3, 3, 8, st, 125, 'HOUSE FLOOR', fc=3)
+            m.slab(3, 0, 6.6, 4.2, st, 125, 'HOUSE FLOOR', fc=3); m.slab(3, 4.2, 6.6, 8, st, 125, 'HOUSE FLOOR', fc=3)
+            stair(m, st, [b, g[0, 4.2, 3, 4.2]], 2.1)
+            for a, n in g.items():                                              # 150 mm CHB outside, 100 mm CHB inside
+                inside = a[0] == a[2] == 3 or a[1] == a[3] == 4.2
+                m.wall(n, st, (2.5 if inside else CHB) * (2.8 - .4))
+        else:                                                                   # thin membrane panels carry the roof load and the diaphragm
+            for x0, y0, x1, y1 in ((0, .9, 3, 4.2), (3, 0, 6.6, 4.2), (0, 4.2, 3, 8), (3, 4.2, 6.6, 8)): m.slab(x0, y0, x1, y1, st, 10, 'METAL ROOF', fc=3)
+            for a, n in g.items():                                              # 1 m eaves: 0.7 dead, 1.0 live, kPa on plan
+                if not (a[0] == a[2] == 3 or a[1] == a[3] == 4.2): m.wall(n, st, .7 * eave * 1.1); m.wall(n, st, 1.0 * eave * 1.1, 'LROOF')
+    return m
+
+
 # ---- member sizes, mm (width, depth) ----
 G2, C2a, C2b = (350, 600), (600, 600), (550, 550)
 G3, C3 = (400, 750), (650, 650)
 G4P, G4T, C4a, C4b, C4p = (500, 750), (500, 750), (850, 850), (750, 750), (650, 650)
 
 if __name__ == '__main__':
-    for f in (res01, res02, com01, mix01, res03, com02, com03, mix02, res04, res05, com04, mix03): f().write()
+    for f in (res01, res02, com01, mix01, res03, com02, com03, mix02, res04, res05, com04, mix03, house03): f().write()

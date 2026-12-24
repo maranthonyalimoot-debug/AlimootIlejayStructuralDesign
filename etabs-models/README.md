@@ -1,6 +1,6 @@
 # ETABS sample models
 
-Twelve fictional reinforced concrete buildings as ETABS text files. The first eight are special moment frames with no shear walls. The last four are dual systems: special shear walls with special moment frames. Each `.png` shows the 3D view and framing plans.
+Thirteen reinforced concrete buildings as ETABS text files. `RES-04`, `RES-05`, `COM-04` and `MIX-03` are dual systems: special shear walls with special moment frames. The others are special moment frames with no shear walls. Each `.png` shows the 3D view and framing plans.
 
 | File | Building | Plan (m) | Storeys | Height (m) |
 |---|---|---|---|---|
@@ -16,6 +16,7 @@ Twelve fictional reinforced concrete buildings as ETABS text files. The first ei
 | `RES-05.e2k` | Point tower, central core and perimeter **shear walls** | 31 x 31 | 14 | 44.5 |
 | `COM-04.e2k` | Office building, two C-shaped **shear wall** cores | 48 x 24 | 8 | 31.1 |
 | `MIX-03.e2k` | Retail podium with residential tower, **shear walls** | 64 x 40 | 3 + 10 | 44.9 |
+| `HOUSE-03.e2k` | Detached house with porch canopy and metal roof | 6.6 x 8 plus porch | 2 | 5.8 |
 
 **To import:** ETABS, File > Import > ETABS .e2k Text File. Then run the analysis and start concrete frame design. The files are written in ETABS 22 format.
 
@@ -23,10 +24,16 @@ Twelve fictional reinforced concrete buildings as ETABS text files. The first ei
 
 - **Seismic (NSCP 2015, UBC 97 in ETABS):** Zone 4, soil SD, source type A at 15 km, I = 1.0, R = 8.5, Ct = 0.0731 (0.03 in ETABS); Ct = 0.0488 (0.02 in ETABS) with shear walls. Redundancy factor 1.0.
 - **Wind (ASCE 7-10 in ETABS):** 240 kph, exposure B.
-- **Materials:** f'c 27.6 MPa (4000 psi); 34.5 MPa (5000 psi) for `MIX-01`, `MIX-02`, `COM-02` and all shear wall models (columns, girders and walls); Grade 60 bars.
+- **Materials:** f'c 27.6 MPa (4000 psi); 34.5 MPa (5000 psi) for `MIX-01`, `MIX-02`, `COM-02` and all shear wall models (columns, girders and walls); Grade 60 bars. `HOUSE-03` uses 20.7 MPa (3000 psi) and Grade 40 bars.
 - **Stiffness:** beams 0.35, columns 0.70, beam torsion 0.10, slab bending 0.10. Rigid diaphragms.
 - **Supports:** columns fixed at ground level. Tie beams, foundations and soil are not modelled.
 - **Loads:** listed at the top of `generate.py`. Walls are 150 mm CHB at 3.0 kPa of wall area. Stairs are openings, with their loads on the two beams beside them.
+
+## House model
+
+- All dimensions of `HOUSE-03` are assumed. Measure the house and change the coordinates in `house03()`.
+- The metal roof is a flat 10 mm membrane panel at roof beam level that only carries load and the diaphragm. It assumes the real roof is braced. Truss, purlin, anchorage and wind uplift design are not included.
+- CHB walls are line loads, without deductions for windows, and add no stiffness.
 
 ## Shear wall models
 
