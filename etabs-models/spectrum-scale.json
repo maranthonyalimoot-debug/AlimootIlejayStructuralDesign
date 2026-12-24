@@ -1,34 +1,50 @@
 {
- "COM-01": {
-  "SPECX": 1.583,
-  "SPECY": 1.62
+ "RES-05": {
+  "SPECX": 2.16,
+  "SPECY": 1.747
  },
- "COM-02": {
-  "SPECX": 1.41,
-  "SPECY": 1.492
+ "MIX-03": {
+  "SPECX": 1.585,
+  "SPECY": 1.624
  },
- "COM-03": {
-  "SPECX": 1.257,
-  "SPECY": 1.275
- },
- "MIX-01": {
-  "SPECX": 1.473,
-  "SPECY": 1.491
+ "RES-04": {
+  "SPECX": 1.9,
+  "SPECY": 1.544
  },
  "MIX-02": {
   "SPECX": 1.4,
   "SPECY": 1.389
  },
- "RES-01": {
-  "SPECX": 1.392,
-  "SPECY": 1.31
+ "COM-04": {
+  "SPECX": 1.424,
+  "SPECY": 1.346
  },
  "RES-02": {
   "SPECX": 1.634,
   "SPECY": 1.579
  },
+ "MIX-01": {
+  "SPECX": 1.473,
+  "SPECY": 1.491
+ },
  "RES-03": {
   "SPECX": 1.522,
   "SPECY": 1.569
+ },
+ "COM-02": {
+  "SPECX": 1.41,
+  "SPECY": 1.492
+ },
+ "COM-01": {
+  "SPECX": 1.583,
+  "SPECY": 1.62
+ },
+ "RES-01": {
+  "SPECX": 1.392,
+  "SPECY": 1.31
+ },
+ "COM-03": {
+  "SPECX": 1.257,
+  "SPECY": 1.275
  }
 }

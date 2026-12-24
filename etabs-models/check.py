@@ -20,7 +20,7 @@ NS = 6   # load slices per beam piece
 
 def read(path):
     m = dict(st=[], base=0, mat={}, fs={}, sl={}, pt={}, ln={}, ar={}, la={}, aa={}, fix=set(), ll=[], sets=defaultdict(dict), al={},
-             combo=defaultdict(dict), design=set(), seis={}, spec=None, gx=[], gy=[], cover={})
+             combo=defaultdict(dict), design=set(), seis={}, spec=None, gx=[], gy=[], cover={}, wt={}, wa={}, heads=set())
     for raw in open(path):
         t = [a or b for a, b in re.findall(r'"([^"]*)"|(\S+)', raw)]
         if not t or t[0] == '$': continue
@@ -33,6 +33,7 @@ def read(path):
             for q in ('WEIGHTPERVOLUME', 'E', 'FC', 'FY'):
                 if k(q) and q in t: d[q] = float(k(q))
         elif c == 'FRAMESECTION': m['fs'][t[1]] = (k('MATERIAL'), float(k('B')), float(k('D')))
+        elif c == 'SHELLPROP' and k('WALLTHICKNESS'): m['wt'][t[1]] = (k('MATERIAL'), float(k('WALLTHICKNESS')))
         elif c == 'SHELLPROP': m['sl'][t[1]] = (k('MATERIAL'), float(k('SLABTHICKNESS')))
         elif c == 'POINT': m['pt'][t[1]] = (float(t[2]), float(t[3]))
         elif c == 'LINE': m['ln'][t[1]] = (t[2], t[3], t[4])
@@ -40,6 +41,8 @@ def read(path):
         elif c == 'POINTASSIGN' and k('RESTRAINT'): m['fix'].add(t[1])
         elif c == 'LINEASSIGN':
             m['la'][t[1], t[2]] = dict(sec=k('SECTION'), J=float(k('PROPMODT') or 1), I2=float(k('PROPMODI22') or 1), I3=float(k('PROPMODI33') or 1))
+        elif c == 'AREAASSIGN' and k('PIER'): m['wa'][t[1], t[2]] = dict(sec=k('SECTION'), pier=k('PIER'), f=float(k('PROPMODF22') or 1))
+        elif c == 'GROUP' and 'IN WALLS' in t[1] and k('LINE'): m['heads'].add((t[3], t[4]))
         elif c == 'AREAASSIGN': m['aa'][t[1], t[2]] = (k('SECTION'), k('DIAPH'))
         elif c == 'LINELOAD': m['ll'].append((t[1], t[2], k('LC'), float(k('FVAL'))))
         elif c == 'SHELLUNIFORMLOADSET': m['sets'][t[1]][k('LOADPAT')] = float(k('VALUE'))
@@ -73,6 +76,23 @@ class An:
             k, p, q = m['ln'][l]
             used[st] |= {p, q}
             if k == 'COLUMN': used[s.below(st)].add(p)
+        # shear walls: shell mesh about 1.6 m wide and two rows a storey; mesh points on floor level join the floor beams
+        s.shell, s.pier, extra, na = [], {}, {}, 0
+        s.wallp = {p for (w, st) in m['wa'] for p in m['ar'][w]}
+        for (w, st), a in m['wa'].items():
+            p, q = m['ar'][w][:2]; P, Q = np.array(m['pt'][p]), np.array(m['pt'][q]); nx = max(2, round(np.linalg.norm(Q - P) / 1.6))
+            row = [p] + [f'{w}~{i}' for i in range(1, nx)] + [q]
+            for i in range(1, nx): m['pt'][row[i]] = tuple(P + (Q - P) * i / nx)
+            used[st] |= set(row); used[s.below(st)] |= set(row)
+            lo, hi = [nid(s.below(st), r) for r in row], [nid(st, r) for r in row]
+            mid = [extra.setdefault((st, r), 50000 + len(extra)) for r in row]
+            for x, y in ((lo, mid), (mid, hi)):
+                for i in range(nx): na += 1; s.shell.append((60000 + na, x[i], x[i + 1], y[i + 1], y[i], a))
+            if s.below(st) == 'BASE' and not {p, q} <= m['fix']: s.err.append(f'{w} {st} has no support')
+            if s.below(st) != 'BASE' and (w, s.below(st)) not in m['wa']: s.err.append(f'{w} {st} is discontinuous')
+            s.pier.setdefault((a['pier'], st), []).append((w, P, Q, [(60000 + na - 2 * nx + 1 + i, lo[i], lo[i + 1]) for i in range(nx)], lo, hi))
+        s.extra = extra
+        s.wallnames = s.wallp | {w for w, _ in m['wa']}
         s.beams = defaultdict(list)
         n = 0
         for (l, st), a in m['la'].items():
@@ -96,10 +116,12 @@ class An:
         # floating points: connect every joint to a column through beams
         adj = defaultdict(set)
         for e in s.el.values(): adj[e[2]].add(e[3]); adj[e[3]].add(e[2])
+        for e in s.shell:
+            for x in e[1:5]: adj[x] |= set(e[1:5])
         seen = {v for (st, p), v in s.node.items() if st == 'BASE'}; stack = list(seen)
         while stack:
             for x in adj[stack.pop()] - seen: seen.add(x); stack.append(x)
-        if len(seen) != len(s.node): s.err.append(f'{len(s.node) - len(seen)} joints not connected to the base')
+        if len(seen) != len(s.node) + len(s.extra): s.err.append(f'{len(s.node) + len(s.extra) - len(seen)} joints not connected to the base')
 
     def below(s, st):
         i = s.names.index(st)
@@ -116,6 +138,13 @@ class An:
             s.q['DL'][n] += w; s.applied['DL'] += w * L
         for l, st, lc, v in m['ll']:
             for n in s.piece[l, st]: s.q[lc][n] += v; s.applied[lc] += v * s.el[n][7]
+        s.pl = defaultdict(float)                                       # wall weight on floor joints
+        for (pr, st), panels in s.pier.items():
+            for w, P, Q, _, lo, hi in panels:
+                mat, t = m['wt'][m['wa'][w, st]['sec']]; W = m['mat'][mat]['WEIGHTPERVOLUME'] * t * np.linalg.norm(Q - P) * s.h[st]
+                s.applied['DL'] += W; k = len(lo) - 1
+                for r in (lo, hi):
+                    for i, n in enumerate(r): s.pl[n] += W / 2 / k * (.5 if i in (0, k) else 1)
         for (f, st), (pr, dn) in m['aa'].items():
             P = [m['pt'][p] for p in m['ar'][f]]
             x0, x1 = min(p[0] for p in P), max(p[0] for p in P); y0, y1 = min(p[1] for p in P), max(p[1] for p in P)
@@ -153,6 +182,7 @@ class An:
                 e = s.el[n]; W = q.mean() * e[7]
                 f = ((np.arange(NS) + .5) / NS * q).sum() / max(q.sum(), 1e-9)
                 nm[e[2]] += W * (1 - f); nm[e[3]] += W * f
+        for n, w in s.pl.items(): nm[n] += w
         s.W, s.cm, s.jm = defaultdict(float), {}, {}
         for n, d in s.dn.items(): s.W[d] += nm[n]
         for d in s.W:
@@ -160,12 +190,22 @@ class An:
             c = sum(nm[n] * np.array(s.xy[n]) for n in ns) / s.W[d]
             s.cm[d] = c; s.jm[d] = sum(nm[n] * ((np.array(s.xy[n]) - c) ** 2).sum() for n in ns) / 9.81
 
-    def model(s):
+    def model(s, walls=True):
         m = s.m
         ops.wipe(); ops.model('basic', '-ndm', 3, '-ndf', 6)
         for (st, p), n in s.node.items():
             ops.node(n, *m['pt'][p], s.z[st])
             if st == 'BASE': ops.fix(n, *[1] * 6)
+            elif not walls and p.split('~')[0] in s.wallnames: ops.fix(n, 0, 0, 1, 0, 0, 0)   # frame-only model: walls act as props
+        if walls:
+            for (st, r), n in s.extra.items(): ops.node(n, *m['pt'][r], s.z[st] - s.h[st] / 2)
+            tags = {}
+            for n, a_, b_, c_, d_, w in s.shell:
+                if w['sec'] not in tags:                                # membrane E x modifier, shear G not reduced
+                    k = tags[w['sec']] = len(tags) + 1; mat, t = m['wt'][w['sec']]; E = m['mat'][mat]['E']; G = E / 2.4; f = w['f']
+                    ops.nDMaterial('ElasticOrthotropic', 2 * k, E * f, E * f, E * f, .2 * f, .2 * f, .2 * f, G, G, G); ops.nDMaterial('PlateFiber', 2 * k + 1, 2 * k)
+                    ops.section('LayeredShell', k, 4, *[2 * k + 1, t / 4] * 4)
+                ops.element('ShellDKGQ', n, a_, b_, c_, d_, tags[w['sec']])
         s.mn = {}
         for i, d in enumerate(s.W):
             k = 100000 + i; s.mn[d] = k
@@ -182,28 +222,50 @@ class An:
             else:          # vecxz = +Z: bending under gravity uses Iy
                 ops.element('elasticBeamColumn', n, i, j, b * h, E, G, J * a['J'], a['I3'] * b * h ** 3 / 12, a['I2'] * h * b ** 3 / 12, 2)
 
+    def flex(s):
+        """All floor modes from the flexibility of the rigid diaphragms (mass sits only on them)."""
+        ks = [(k, j) for k in s.mn.values() for j in (0, 1, 5)]
+        ms = np.sqrt([x for d in s.mn for x in (s.W[d] / 9.81, s.W[d] / 9.81, s.jm[d])]); Fl = []
+        for i, (k, j) in enumerate(ks):
+            ops.wipeAnalysis(); ops.reset(); ops.timeSeries('Linear', i + 1); ops.pattern('Plain', i + 1, i + 1); ops.load(k, *[1e3 * (q == j) for q in range(6)])
+            ops.constraints('Transformation'); ops.numberer('RCM'); ops.system('UmfPack'); ops.algorithm('Linear'); ops.integrator('LoadControl', 1); ops.analysis('Static')
+            assert ops.analyze(1) == 0
+            Fl.append([ops.nodeDisp(a, b + 1) / 1e3 for a, b in ks]); ops.remove('loadPattern', i + 1); ops.remove('timeSeries', i + 1); ops.setTime(0)
+        Fl = np.array(Fl); assert abs(Fl - Fl.T).max() < 1e-6 * abs(Fl).max()
+        w, v = np.linalg.eigh(Fl * np.outer(ms, ms)); w, v = w[::-1][:24], v[:, ::-1][:, :24]     # 24 modes, as in the .e2k file
+        return 1 / w, v / ms[:, None]
+
     def solve(s):
         s.model()
         nm = 3 * len(s.W)
         ops.constraints('Transformation'); ops.numberer('RCM'); ops.system('UmfPack')
-        lam = ops.eigen('-fullGenLapack', nm) if nm <= 21 else ops.eigen(min(nm - 1, 24))
+        if s.shell: lam, vec = s.flex()
+        else:
+            lam = ops.eigen('-fullGenLapack', nm) if nm <= 21 else ops.eigen(min(nm - 1, 24)); vec = None
         s.T = [2 * math.pi / math.sqrt(x) for x in lam]
         Mt = sum(s.W.values()) / 9.81
         s.modes = []
         for i in range(len(lam)):
             g = [0, 0, 0]; M = 0
-            for d, k in s.mn.items():
-                v = [ops.nodeEigenvector(k, i + 1, c) for c in (1, 2, 6)]; ma = s.W[d] / 9.81
+            for r, (d, k) in enumerate(s.mn.items()):
+                v = [ops.nodeEigenvector(k, i + 1, c) for c in (1, 2, 6)] if vec is None else vec[3 * r:3 * r + 3, i]; ma = s.W[d] / 9.81
                 g[0] += ma * v[0]; g[1] += ma * v[1]; g[2] += s.jm[d] * v[2]
                 M += ma * (v[0] ** 2 + v[1] ** 2) + s.jm[d] * v[2] ** 2
             s.modes.append((g[0] ** 2 / M / Mt, g[1] ** 2 / M / Mt, g[2] ** 2 / M / sum(s.jm.values())))
         s.seismic()
-        s.F, s.D, s.R = {}, {}, {}
-        for i, c in enumerate(CASES + list(s.eq)):
+        s.F, s.D, s.R, s.P = {}, {}, {}, {}
+        s.run(CASES + list(s.eq))
+        if s.shell:                                                     # dual system: frame alone under 25% of the base shear
+            s.model(False); s.run(list(s.eq), .25)
+
+    def run(s, cases, k25=0):
+        for i, c in enumerate(cases):
             ops.wipeAnalysis(); ops.reset(); ops.timeSeries('Linear', i + 1); ops.pattern('Plain', i + 1, i + 1)
             if c in s.eq:
-                for d, (fx, fy, mz) in s.eq[c].items(): ops.load(s.mn[d], fx, fy, 0, 0, 0, mz)
+                for d, (fx, fy, mz) in s.eq[c].items(): ops.load(s.mn[d], *[v * (k25 or 1) for v in (fx, fy, 0, 0, 0, mz)])
             else:
+                if c == 'DL':
+                    for n, w in s.pl.items(): ops.load(n, 0, 0, -w, 0, 0, 0)
                 for n, q in s.q[c].items():
                     e = s.el[n]
                     if e[5] == 'C': ops.eleLoad('-ele', n, '-type', '-beamUniform', 0, 0, -q[0]); continue
@@ -212,10 +274,21 @@ class An:
             ops.constraints('Transformation'); ops.numberer('RCM'); ops.system('UmfPack'); ops.test('NormUnbalance', 1e-3, 2)
             ops.algorithm('Linear'); ops.integrator('LoadControl', 1); ops.analysis('Static')
             assert ops.analyze(1) == 0
-            s.F[c] = {n: np.array(ops.eleResponse(n, 'localForce')) for n in s.el}
-            s.D[c] = {n: np.array(ops.nodeDisp(n)) for n in s.node.values()}
+            if not k25:
+                s.P[c] = {}
+                for key, panels in s.pier.items():                      # P (compression +), V and M in the plane of the wall at the storey foot
+                    ends = [x for w in panels for x in (w[1], w[2])]; u = panels[0][2] - panels[0][1]; u = u / np.linalg.norm(u)
+                    o = (min(e @ u for e in ends) + max(e @ u for e in ends)) / 2; T = np.zeros(3)
+                    for w in panels:
+                        for e, a, b in w[3]:
+                            f = ops.eleForce(e)
+                            for j, n in enumerate((a, b)):
+                                r = f[6 * j:6 * j + 6]; T += (r[2], r[0] * u[0] + r[1] * u[1], r[2] * (np.array(s.xy[n]) @ u - o) + r[3] * u[1] - r[4] * u[0])
+                    s.P[c][key] = T
+            s.F['25' * bool(k25) + c] = {n: np.array(ops.eleResponse(n, 'localForce')) for n in s.el}
+            if not k25: s.D[c] = {n: np.array(ops.nodeDisp(n)) for n in s.node.values()}
             ops.reactions()
-            s.R[c] = sum(np.array(ops.nodeReaction(n)) for (st, p), n in s.node.items() if st == 'BASE')
+            if not k25: s.R[c] = sum(np.array(ops.nodeReaction(n)) for (st, p), n in s.node.items() if st == 'BASE')
             ops.remove('loadPattern', i + 1); ops.remove('timeSeries', i + 1); ops.setTime(0)
 
     def seismic(s):
@@ -297,7 +370,11 @@ def pm(b, fc, fy, rho, n=5):
 def design(a):
     m = a.m; fy = m['mat']['RebarGr60']['FY']
     cb = [c for c in m['design'] if all(x in a.F for x in m['combo'][c])]
-    res = dict(beams={}, cols={}, joints={}, scwb={}, combos=len(cb))
+    ncomb = len(cb)
+    if a.shell:
+        for c in list(cb):
+            if any(x.startswith('EQ') for x in m['combo'][c]): m['combo'][c + '~25'] = {('25' if x.startswith('EQ') else '') + x: f for x, f in m['combo'][c].items()}; cb.append(c + '~25')
+    res = dict(beams={}, cols={}, joints={}, scwb={}, combos=ncomb)
     beam_mn, crow = {}, defaultdict(list)
     G = {c: np.array([a.F[c][n] for n in a.el]) for c in a.F}; idx = {n: i for i, n in enumerate(a.el)}
     CB = {c: sum(f * G[x] for x, f in m['combo'][c].items()) for c in cb}
@@ -305,7 +382,7 @@ def design(a):
     csec = {(m['ln'][l][1], st): m['fs'][v['sec']] for (l, st), v in m['la'].items() if m['ln'][l][0] == 'COLUMN'}
     for (l, st), ps in a.piece.items():
         e0 = a.el[ps[0]]
-        if e0[5] == 'C': continue
+        if e0[5] == 'C' or (l, st) in m['heads']: continue
         mat, b, h = m['fs'][e0[4]['sec']]; fc = m['mat'][mat]['FC']; d = h - .065
         kind, p, q = m['ln'][l]; L = sum(a.el[n][7] for n in ps)
         half = lambda r: csec[r, st][1] / 2 if (r, st) in csec else 0
@@ -330,7 +407,7 @@ def design(a):
                     Vm = max(Vm, abs(V))
         amin = max(1.4e3, .25 * math.sqrt(fc / 1000) * 1000) / fy * b * d
         A = {k: max(amin, beam_as(v, b, d, fc, fy)) for k, v in sup.items()}
-        smf = (p, st) in csec and (q, st) in csec
+        smf = all((r, st) in csec or r in a.wallp for r in (p, q)) and e0[4]['sec'][0] == 'G'
         if smf:
             for z in '01': A['pos' + z] = max(A['pos' + z], A['neg' + z] / 2)
         mn = lambda As, f=1: f * fy * As * (d - f * fy * As / 1.7 / fc / b)
@@ -408,6 +485,42 @@ def design(a):
     return res
 
 
+def wall_design(a):
+    """Each pier as a rectangle with uniform vertical bars (ACI 318M-14 Ch. 18), forces at the foot of each storey."""
+    m = a.m; fy = m['mat']['RebarGr60']['FY']; out = {}; hw = a.z[a.names[-1]]
+    cb = [c for c in m['design'] if all(x in a.P for x in m['combo'][c])]
+    du = .7 * next(iter(m['seis'].values()))['R'] * max(max(abs(a.D[f'EQ{d}{i}'][n][ax]) for (st, p), n in a.node.items() if st == a.names[-1]) for ax, d in enumerate('XY') for i in (2, 3)) / hw
+    for (p, st), panels in a.pier.items():
+        mat, t = m['wt'][m['wa'][panels[0][0], st]['sec']]; fc = m['mat'][mat]['FC']; L = sum(np.linalg.norm(w[2] - w[1]) for w in panels); A = L * t
+        F = np.array([sum(f * a.P[x][p, st] for x, f in m['combo'][c].items()) for c in cb]); Pu, Vu, Mu = F[:, 0], abs(F[:, 1]).max(), abs(F[:, 2])
+        rfc = math.sqrt(fc / 1000) * 1000; b1 = min(.85, max(.65, .85 - .05 * (fc / 1000 - 28) / 7)); y = (np.arange(40) + .5) / 40 * L
+        need = 9
+        for r in (.0025, .005, .0075, .01, .0125, .015, .02, .025, .03):
+            P0 = .85 * fc * A * (1 - r) + fy * r * A; pts = [(-.9 * fy * r * A, 0, -fy * r * A)]
+            for c in np.concatenate([np.linspace(.02, 1, 50), np.linspace(1.1, 3, 12)]) * L:
+                q = min(b1 * c, L); e = .003 * (c - y) / c; s = np.clip(2e8 * e, -fy, fy) - .85 * fc * (y < q)
+                P = .85 * fc * q * t + s.sum() * r * A / 40; M = .85 * fc * q * t * (L - q) / 2 + (s * (L / 2 - y)).sum() * r * A / 40
+                ph = min(.9, max(.65, .65 + .25 * (-e[-1] - fy / 2e8) / (.005 - fy / 2e8))); pts.append((min(ph * P, .52 * P0), ph * M, P))
+            T = np.array(pts)
+            if Pu.max() < T[:, 0].max() and Pu.min() > T[0, 0] and (Mu <= np.interp(Pu, T[:, 0], T[:, 1])).all():
+                need = r; cmax = np.interp(Pu.max(), T[1:, 2], np.concatenate([np.linspace(.02, 1, 50), np.linspace(1.1, 3, 12)]) * L); break
+        out[p, st] = dict(L=L, t=t, shear=Vu / (.6 * .66 * rfc * A), rho_h=max(.0025, (Vu / .6 / A - .17 * rfc) / fy), rho_v=need, ax=Pu.max() / A / fc, tens=min(0, Pu.min()) / A,
+                          be=need < 9 and cmax > L / (600 * 1.5 * max(du, .005)), V={x: a.P[x][p, st][1] for x in a.eq})
+    # share of storey shear in walls, and redundancy factor (UBC 97 1630.1.1, dual system) in the lower two thirds
+    red = {}
+    for ax, d in enumerate('XY'):
+        dirp = [k for k, v in a.pier.items() if abs((v[0][2] - v[0][1])[ax]) > 1e-6]
+        r = sh = 0
+        for k, st in enumerate(a.names):
+            V = sum(f[ax] for q, f in a.eq[f'EQ{d}1'].items() if a.names.index(q[0]) >= k)
+            here = [q for q in dirp if q[1] == st]
+            if k == 0: sh = abs(sum(out[q]['V'][f'EQ{d}1'] for q in here)) / V
+            if a.z[a.below(st)] < hw * 2 / 3: r = max(r, max(abs(out[q]['V'][f'EQ{d}{i}']) / V * min(1, 3.05 / out[q]['L']) for q in here for i in (1, 2, 3)))
+        base = sum((x[2] - x[0]) * (x[3] - x[1]) for q, R in a.diaph.items() if q[0] == a.names[0] for x in R)
+        red[d] = (sh, .8 * (2 - 6.1 / (r * math.sqrt(base))))
+    return out, red
+
+
 def one(f):
     """Checks one file; returns (name, printed text, scale, results)."""
     buf = io.StringIO()
@@ -439,15 +552,25 @@ def run(f):
             C = [c for c in D['cols'].values() if c['sec'] == sc]
             print(f"  {sc:12s} n={len(C):3d} rho PMM max {max(c['rho'] for c in C)}  with SCWB {max(c.get('rho_scwb', 0) for c in C)}  Pu/Agfc {max(c['ax'] for c in C):.2f}")
         print(f"  joint shear ratio max {max(D['joints'].values()):.2f}, {D['combos']} combinations checked")
+        extra = {}
+        if a.shell:
+            W, red = wall_design(a)
+            for t in sorted({w['t'] for w in W.values()}):
+                Q = {k: w for k, w in W.items() if w['t'] == t}; mx = lambda q: max(w[q] for w in Q.values())
+                print(f"  wall {t * 1000:.0f} n={len(Q)} shear/limit {mx('shear'):.2f}  rho_h {mx('rho_h'):.4f}  rho_v {mx('rho_v')}  Pu/Agfc {mx('ax'):.2f}  tension {min(w['tens'] for w in Q.values()):.0f} kPa  boundary elements in {sum(w['be'] for w in Q.values())}")
+            print('  by pier, first storey: ' + '; '.join(f"{p} L{w['L']:g} v{w['shear']:.2f} rv{w['rho_v']}" for (p, st), w in W.items() if st == a.names[0]))
+            print('  wall share of base shear ' + ', '.join(f'{d} {s:.0%}, redundancy {r:.2f}' for d, (s, r) in red.items()))
+            extra = dict(wall_shear=round(max(w['shear'] for w in W.values()), 2), wall_rho_v=max(w['rho_v'] for w in W.values()), wall_rho_h=round(max(w['rho_h'] for w in W.values()), 4),
+                         wall_share={d: round(v[0], 2) for d, v in red.items()}, redundancy={d: round(max(1, v[1]), 2) for d, v in red.items()}, boundary=sorted({f'{p} {st}' for (p, st), w in W.items() if w['be']}))
         sc = {f'SPEC{d}': round(max(1, a.V[d] / a.dynV[d]), 3) for d in 'XY'}
         return name, sc, dict(area=round(area), W=round(a.W0), T=[round(t, 3) for t in a.T[:3]], V={d: round(a.V[d]) for d in 'XY'}, drift=round(w['drift'], 4), drift_limit=lim,
                               gravity={c: round(a.applied[c]) for c in CASES}, tors=round(max(r['tors'] for r in dr), 2),
                               beam_rho=round(max(b['rho'] for b in D['beams'].values()), 4), col_rho=max(max(c['rho'], c.get('rho_scwb', 0)) for c in D['cols'].values()),
-                              joint=round(max(D['joints'].values()), 2), errors=a.err)
+                              joint=round(max(D['joints'].values()), 2), errors=a.err, **extra)
 
 
 def main():
-    files = sorted(glob.glob(os.path.join(HERE, '*.e2k')))
+    files = sorted(glob.glob(os.path.join(HERE, '*.e2k')), key=os.path.getsize, reverse=True)
     with multiprocessing.Pool(min(4, len(files))) as pool: got = pool.map(one, files, 1)
     for g in got: print(g[1], end='')
     json.dump({g[0]: g[2] for g in got}, open(os.path.join(HERE, 'spectrum-scale.json'), 'w'), indent=1)

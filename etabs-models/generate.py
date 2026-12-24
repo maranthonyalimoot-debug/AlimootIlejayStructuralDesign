@@ -3,7 +3,8 @@
     python3 generate.py            # writes *.e2k beside this file
 
 Change grids, sizes, loads or site data in the model functions at the bottom.
-No shear walls: every model is a reinforced concrete special moment frame.
+RES-01 to MIX-02 are special moment frames. RES-04, RES-05, COM-04 and MIX-03 are
+dual systems: special shear walls with special moment frames.
 """
 import json, os, math
 
@@ -42,6 +43,8 @@ class Model:
         s.pts, s.lines, s.areas = {}, {}, {}
         s.la, s.aa, s.ll = [], [], {}
         s.sections, s.slabs, s.diaphs = {}, {}, []
+        s.walls, s.wsec, s.piers, s.heads = [], {}, [], set()     # shear walls; heads = beams cast inside a wall
+        s.CT = SITE['CT']
 
     def H(s, st):                           # storey height above a floor, 0 at roof
         names = [n for n, _ in s.stories]
@@ -81,6 +84,15 @@ class Model:
             s.diaphs.append(diaph)
         s.aa.append((n, st, prop, diaph, use))
 
+    def shear(s, pts, st, t, pier, fc=5):   # shear wall through pts (one panel between each pair), storey ending at st
+        prop = f'{t}W{fc}'
+        s.wsec[prop] = (t / 1000, fc)
+        if pier not in s.piers: s.piers.append(pier)
+        for a, b in zip(pts, pts[1:]):
+            c = ('W', s.pt(*a), s.pt(*b))
+            n = s.areas.setdefault(c, f'W{sum(k[0] == "W" for k in s.areas) + 1}')
+            s.walls.append((n, st, prop, pier))
+
     # ---- text output ----
     def write(s):
         o = []
@@ -103,7 +115,7 @@ class Model:
         sec('DIAPHRAGM NAMES')
         for d in s.diaphs: w(f'  DIAPHRAGM "{d}"    TYPE RIGID')
         sec('MATERIAL PROPERTIES')
-        for fc in sorted({v[3] for v in s.sections.values()} | {v[1] for v in s.slabs.values()}):
+        for fc in sorted({v[3] for v in s.sections.values()} | {v[1] for v in s.slabs.values()} | {v[1] for v in s.wsec.values()}):
             n, k = CONC[fc]
             w(f'  MATERIAL  "{n}"    TYPE "Concrete"    WEIGHTPERVOLUME 24')
             w(f'  MATERIAL  "{n}"    SYMTYPE "Isotropic"  E {4700 * math.sqrt(k / 1000) * 1000:.0f}  U 0.2  A 9.9E-06')
@@ -128,6 +140,12 @@ class Model:
         sec('SLAB PROPERTIES')
         for n, (t, fc) in sorted(s.slabs.items()):
             w(f'  SHELLPROP  "{n}"  PROPTYPE  "Slab"  MATERIAL "{CONC[fc][0]}"  MODELINGTYPE "ShellThin"  SLABTYPE "Slab"  SLABTHICKNESS {t:g} NOTIONALUSERVALUE 0.1 ')
+        if s.walls:
+            sec('WALL PROPERTIES')
+            for n, (t, fc) in sorted(s.wsec.items()):
+                w(f'  SHELLPROP  "{n}"  PROPTYPE  "Wall"  MATERIAL "{CONC[fc][0]}"  MODELINGTYPE "ShellThin"  WALLTHICKNESS {t:g} NOTIONALUSERVALUE 0.1 ')
+            sec('PIER/SPANDREL NAMES ')
+            for p in s.piers: w(f'  PIERNAME  "{p}"  ')
         sec('POINT COORDINATES')
         for (x, y), n in s.pts.items(): w(f'  POINT "{n}"  {x:g} {y:g} ')
         sec('LINE CONNECTIVITIES')
@@ -135,19 +153,29 @@ class Model:
             w(f'  LINE  "{n}"  {"COLUMN" if k == "C" else "BEAM"}  "{a}"  "{b}"  {int(k == "C")}')
         sec('AREA CONNECTIVITIES')
         for c, n in s.areas.items():
+            if c[0] == 'W':
+                w(f'  AREA "{n}"  PANEL  4  "{c[1]}"  "{c[2]}"  "{c[2]}"  "{c[1]}"  1  1  0  0  '); continue
             w(f'  AREA "{n}"  FLOOR  4  ' + '  '.join(f'"{p}"' for p in c) + '  0  0  0  0  ')
         sec('GROUPS')
         kinds = {'C': '01 COLUMNS', 'G': '02 GIRDERS', 'B': '03 BEAMS'}
         for k, g in kinds.items():
-            m = [l for l in s.la if l[2][0] == k]
+            m = [l for l in s.la if l[2][0] == k and l[:2] not in s.heads]
             if m:
                 w(f'  GROUP "{g}"  ')
                 for n, st, _ in m: w(f'  GROUP "{g}"  LINE "{n}"  "{st}"  ')
+        if s.walls:
+            w('  GROUP "04 SHEAR WALLS"  ')
+            for n, st, *_ in s.walls: w(f'  GROUP "04 SHEAR WALLS"  AREA "{n}"  "{st}"  ')
+            w('  GROUP "05 BEAMS IN WALLS"  ')
+            for n, st, _ in s.la:
+                if (n, st) in s.heads: w(f'  GROUP "05 BEAMS IN WALLS"  LINE "{n}"  "{st}"  ')
         sec('POINT ASSIGNS')
         first = s.stories[0][0]
         for (k, a, _), n in s.lines.items():
             if k == 'C' and any(l[0] == n and l[1] == first for l in s.la):
                 w(f'  POINTASSIGN  "{a}"  "BASE"  RESTRAINT "UX UY UZ RX RY RZ"  ')
+        for p in sorted({p for c, n in s.areas.items() if c[0] == 'W' and any(q[0] == n and q[1] == first for q in s.walls) for p in c[1:]}, key=int):
+            w(f'  POINTASSIGN  "{p}"  "BASE"  RESTRAINT "UX UY UZ RX RY RZ"  ')
         sec('LINE ASSIGNS')
         for n, st, sc in s.la:
             if sc[0] == 'C':
@@ -157,6 +185,8 @@ class Model:
         sec('AREA ASSIGNS')
         for n, st, p, d, _ in s.aa:
             w(f'  AREAASSIGN  "{n}"  "{st}"  SECTION "{p}"  PROPMODM11 0.1 PROPMODM22 0.1 PROPMODM12 0.1 DIAPH  "{d}"  OBJMESHTYPE "DEFAULT"  ADDRESTRAINT "No"  CARDINALPOINT "TOP"  TRANSFORMSTIFFNESSFOROFFSETS "No"  ')
+        for n, st, p, pier in s.walls:
+            w(f'  AREAASSIGN  "{n}"  "{st}"  SECTION "{p}"  PROPMODF11 0.35 PROPMODF22 0.35 PROPMODM11 0.25 PROPMODM22 0.25 PROPMODM12 0.25 PIER  "{pier}"  OBJMESHTYPE "DEFAULT"  ADDRESTRAINT "Yes"  CARDINALPOINT "MIDDLE"  TRANSFORMSTIFFNESSFOROFFSETS "No"  ')
 
         winds = [(f'W{d}{c}', c[0], a, e1, e2) for d, a in (('X', 0), ('Y', 90))
                  for c, e1, e2 in (('10', 0, 0), ('21', .15, 0), ('22', -.15, 0), ('30', 0, 0), ('41', .15, .15), ('42', -.15, -.15))]
@@ -168,7 +198,7 @@ class Model:
             w(f'  LOADPATTERN "{n}"  TYPE  "{t}"  SELFWEIGHT  {sw}')
         for n, d in eqs + drift:
             w(f'  SEISMIC "{n}"  "UBC 97"    DIR "{d}"  {"ECC 0.05  " if "ECC" in d else "  "}TOPSTORY "{top}"    BOTTOMSTORY "BASE"   PERIODTYPE "PROGCALC"   '
-              f'CT {S["CT"]:g}  SOIL "{S["SOIL"]}"  Z {S["Z"]:g}  SOURCETYPE "{S["SOURCE"]}"    SOURCEDIST {S["DIST"]:g}  I {S["I"]:g}  R {S["R"]:g}')
+              f'CT {s.CT:g}  SOIL "{S["SOIL"]}"  Z {S["Z"]:g}  SOURCETYPE "{S["SOURCE"]}"    SOURCEDIST {S["DIST"]:g}  I {S["I"]:g}  R {S["R"]:g}')
         for n, c, a, e1, e2 in winds:
             w(f'  WIND "{n}"  "ASCE 7-10"  EXPOSUREFROM "DIAPHRAGMS"    USERCP "No"  TOPSTORY "{top}"  BOTTOMSTORY "BASE"  SPEED {WIND_KPH / 1.609344:.2f}  '
               f'EXPOSURE "{EXPOSURE}"    KZT 1  GUSTFACTOR 0.85  KD 0.85  CASE {c}  E1 {e1:g}  E2 {e2:g}')
@@ -208,6 +238,7 @@ class Model:
         for n, t, design in combos([q[0] for q in winds]):
             w(f'  COMBO "{n}"  TYPE "Linear Add"  ')
             if design: w(f'  COMBO "{n}"  DESIGN "Concrete"  COMBOTYPE "Strength"  ')
+            if design and s.walls: w(f'  COMBO "{n}"  DESIGN "Wall"  COMBOTYPE "Strength"  ')
             for c, f in t.items(): w(f'  COMBO "{n}"  LOADCASE "{c}"  SF {f:g} ')
         sec('CONCRETE DESIGN PREFERENCES')
         w('  CONCRETEPREFERENCE  CODE "ACI 318-14" THDESIGN "EVERYSTEP-ALL"    CONSIDERMINECCENTRICITY "YES"    DESIGNFORBCCR "YES"  ')
@@ -216,11 +247,17 @@ class Model:
         w('  CONCRETEPREFERENCE  SDC "D"    OMEGA0 2  RHO 1  SDS 0.5  CONSIDERICC_ESR2017 "NO"  ')
         w('  CONCRETEPREFERENCE  PHITENSIONCTRL 0.9  PHICOMPRESSIONCTRLTIED 0.65  PHICOMPRESSIONCTRLSPIRAL 0.75')
         w('  CONCRETEPREFERENCE  PHISHEARTORSION 0.75  PHISHEARSEISMIC 0.6  PHISHEARJOINT 0.85')
+        if s.walls:
+            sec('WALL DESIGN PREFERENCES')
+            for t in ('CODE "ACI 318-14"  THDESIGN "EVERYSTEP-ALL"  ', 'REBARMATERIAL "RebarGr60"  REBARSHEARMATERIAL "RebarGr60"',
+                      'RHO 1  SDS 0.5  SDC "D"    OMEGA0 2.5  I 1  R 7  CD 5.5  DUCTILITY "SPECIALSTRUCTURAL"  ', 'IGNOREBENEFICIALPUINSPANDRELDESIGN "NO"  ',
+                      'PHI-TCTRL 0.9  PHI-CCTRL 0.65  PHI-SHEAR 0.75  PHI-SHEARSEIS 0.6  PMAXFACTOR 0.8', 'NUMCURVES 24  NUMPOINTS 11',
+                      'PTMAX 0.06  PCMAX 0.04  IPMAX 0.04  IPMIN 0.0025', 'UFLIMIT 0.95'): w('  WALLPREFERENCE  ' + t)
         sec('DIMENSION LINES'); w('  DIMLINE DEFAULTSYSTEM G1')
         w('\n  END'); w('$ END OF MODEL FILE')
         with open(os.path.join(HERE, s.name + '.e2k'), 'w', newline='') as f:
             f.write('\r\n'.join(o) + '\r\n')
-        print(f'{s.name}: {len(s.stories)} storeys, {sum(l[2][0] == "C" for l in s.la)} columns, {sum(l[2][0] != "C" for l in s.la)} beams, {len(s.aa)} slabs')
+        print(f'{s.name}: {len(s.stories)} storeys, {sum(l[2][0] == "C" for l in s.la)} columns, {sum(l[2][0] != "C" for l in s.la)} beams, {len(s.aa)} slabs' + (f', {len(s.piers)} wall piers' if s.walls else ''))
 
     def nmodes(s):
         return 3 * len({(a[1], a[3]) for a in s.aa})
@@ -420,9 +457,11 @@ def mix01():
     return m
 
 
-def cells_model(name, title, gx, gy, stories, cells, use, size, cores=(), ext=lambda k: CHB, fc=4, slab=125):
+def cells_model(name, title, gx, gy, stories, cells, use, size, cores=(), ext=lambda k: CHB, fc=4, slab=125, walls=(), tw=None):
     """Any plan made of grid cells. cells(k) gives the cells (i, j) of floor k; they may only shrink going up.
-    size(k) gives (girder, beam, column). cores are cells whose left half is a stair opening."""
+    size(k) gives (girder, beam, column). cores are cells whose left half is a stair opening.
+    walls are grid edges (direction, i, j) with a full-height shear wall, tw(k) mm thick, in place of the end columns."""
+    ends = {q for d, i, j in walls for q in ((i, j), (i + (d == 'X'), j + (d == 'Y')))}
     m = Model(name, title, gx, gy, stories)
     n = len(stories)
 
@@ -434,9 +473,17 @@ def cells_model(name, title, gx, gy, stories, cells, use, size, cores=(), ext=la
     for k, (st, _) in enumerate(stories):
         here, above, H = set(cells(k)), set(cells(k + 1)) if k + 1 < n else set(), m.H(st)
         G, B, C = size(k)
-        for i, j in sorted({(i + a, j + b) for i, j in here for a in (0, 1) for b in (0, 1)}): m.col(gx[i], gy[j], st, C, fc)
+        for i, j in sorted({(i + a, j + b) for i, j in here for a in (0, 1) for b in (0, 1)} - ends): m.col(gx[i], gy[j], st, C(i, j) if callable(C) else C, fc)
         E, up, g = edges(here), edges(above), {}
+        for q, (d, i, j) in enumerate(walls, 1):                                # split where the floor beam lands
+            a, b = (gx[i], gy[j]), (gx[i + (d == 'X')], gy[j + (d == 'Y')])
+            m.shear([a, ((a[0] + b[0]) / 2, a[1]), b] if d == 'X' else [a, b], st, tw(k), f'P{q}')
         for d, i, j in sorted(E):
+            if (d, i, j) in walls:                                              # floor beam cast in the wall, so slabs and girders tie in
+                g[d, i, j] = m.beam(gx[i], gy[j], gx[i + (d == 'X')], gy[j + (d == 'Y')], st, B, 'B')
+                m.heads.add((g[d, i, j], st))
+                if E[d, i, j] == 1 and (d, i, j) not in up: m.wall(g[d, i, j], st, CHB * 1.0)
+                continue
             g[d, i, j] = m.beam(gx[i], gy[j], gx[i + (d == 'X')], gy[j + (d == 'Y')], st, G, fc=fc)
             if up.get((d, i, j)) == 1: m.wall(g[d, i, j], st, ext(k + 1) * (H - G[1] / 1000))
             elif E[d, i, j] == 1: m.wall(g[d, i, j], st, CHB * 1.0)                 # parapet
@@ -482,10 +529,47 @@ def mix02():
                        lambda k: ((450, 700), (300, 550), (850, 850) if k < 2 else (650, 650)), cores={(0, 0), (5, 4), (1, 2)}, fc=5, slab=150)
 
 
+# ---- with shear walls: dual system, R = 8.5, Ct = 0.0488 (0.02 in ETABS) ----
+def dual(m):
+    m.CT = 0.02
+    return m
+
+
+def res04():
+    return dual(cells_model('RES-04', 'Ten-storey condominium with shear walls, central corridor', cum(*[6] * 7), cum(7, 3, 7), [('2F', 3.8)] + [(f'{n}F', 3.1) for n in range(3, 11)] + [('ROOF', 3.1)],
+                            lambda k: grid(7, 3), lambda k, up: 'RESIDENTIAL' if up else 'ROOF DECK', lambda k: ((350, 600), (250, 500), (650, 650) if k < 5 else (550, 550)),
+                            cores={(0, 2), (3, 2), (6, 2)}, fc=5, slab=125, tw=lambda k: 350 if k < 5 else 300,
+                            walls=[('Y', 1, 0), ('Y', 6, 0), ('Y', 1, 2), ('Y', 6, 2), ('X', 2, 1), ('X', 4, 1), ('X', 2, 2), ('X', 4, 2)]))
+
+
+def res05():
+    return dual(cells_model('RES-05', 'Fourteen-storey point tower with central core and perimeter shear walls', cum(6, 6, 7, 6, 6), cum(6, 6, 7, 6, 6), [('2F', 4.2)] + [(f'{n}F', 3.1) for n in range(3, 15)] + [('ROOF', 3.1)],
+                            lambda k: grid(5, 5), lambda k, up: 'RESIDENTIAL' if up else 'ROOF DECK', lambda k: ((400, 600), (250, 500), (850, 850) if k < 5 else (700, 700) if k < 10 else (600, 600)),
+                            cores={(2, 2)}, fc=5, slab=125, tw=lambda k: 400 if k < 5 else 300,
+                            walls=[('X', 2, 3), ('Y', 2, 2), ('Y', 3, 2), ('X', 2, 0), ('X', 2, 5), ('Y', 0, 2), ('Y', 5, 2)]))
+
+
+def com04():
+    return dual(cells_model('COM-04', 'Eight-storey office building with two C-shaped cores', cum(*[8] * 6), cum(*[8] * 3), [('2F', 4.5)] + [(f'{n}F', 3.8) for n in range(3, 9)] + [('ROOF', 3.8)],
+                            lambda k: grid(6, 3), lambda k, up: ('RETAIL' if k == 0 else 'OFFICE') if up else 'ROOF DECK', lambda k: ((450, 700), (300, 600), (800, 800) if k < 4 else (650, 650)),
+                            cores={(1, 1), (4, 1)}, ext=lambda k: 1.5, fc=5, slab=150, tw=lambda k: 350 if k < 4 else 300,
+                            walls=[('X', 1, 1), ('X', 1, 2), ('Y', 1, 1), ('X', 4, 1), ('X', 4, 2), ('Y', 5, 1), ('Y', 0, 1), ('Y', 6, 1)]))
+
+
+def mix03():
+    tower = {(i, j) for i in (2, 3, 4, 5) for j in (1, 2, 3)}
+    col = lambda k: lambda i, j: (650, 650) if not (2 <= i <= 6 and 1 <= j <= 4) else (1100, 1100) if k < 5 else (900, 900) if k < 9 else (700, 700)
+    return dual(cells_model('MIX-03', 'Mixed-use complex: three-storey retail podium with a ten-storey residential tower', cum(*[8] * 8), cum(*[8] * 5),
+                            [('2F', 4.5), ('3F', 4.2), ('4F', 4.2)] + [(f'{n}F', 3.2) for n in range(5, 14)] + [('ROOF', 3.2)],
+                            lambda k: grid(8, 5) if k < 3 else tower, lambda k, up: 'RETAIL' if k < 2 else ('RESIDENTIAL' if up else 'AMENITY DECK' if k == 2 else 'ROOF DECK'),
+                            lambda k: ((450, 700), (300, 600), col(k)), cores={(3, 2), (4, 2)}, fc=5, slab=150, tw=lambda k: 400 if k < 7 else 300,
+                            walls=[('Y', 2, 2), ('Y', 4, 2), ('Y', 6, 2), ('X', 2, 1), ('X', 5, 1), ('X', 2, 4), ('X', 5, 4)]))
+
+
 # ---- member sizes, mm (width, depth) ----
 G2, C2a, C2b = (350, 600), (600, 600), (550, 550)
 G3, C3 = (400, 750), (650, 650)
 G4P, G4T, C4a, C4b, C4p = (500, 750), (500, 750), (850, 850), (750, 750), (650, 650)
 
 if __name__ == '__main__':
-    for f in (res01, res02, com01, mix01, res03, com02, com03, mix02): f().write()
+    for f in (res01, res02, com01, mix01, res03, com02, com03, mix02, res04, res05, com04, mix03): f().write()
