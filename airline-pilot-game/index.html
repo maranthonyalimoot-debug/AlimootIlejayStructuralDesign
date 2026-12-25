@@ -151,7 +151,7 @@ function coach(){
   if (!arriving && S.gear && S.y > 30) return ['gearup', 'Press Gear to raise the wheels'];
   if (!arriving && S.flaps && S.y > 150) return ['clean', 'Press Flaps until it shows 0', 'Retract the flaps.'];
   if (arriving && !S.gear) return ['geardn', 'Press Gear to lower the wheels', 'Gear down for landing.'];
-  if (arriving && S.flaps < 3 && kt < 250) return ['flap3', 'Press Flaps until it shows 3', 'Set flaps three.'];
+  if (arriving && S.flaps < 3 && kt < 180) return ['flap3', 'Press Flaps until it shows 3', 'Set flaps three.'];
   const err = planAt(S, S.x) - S.y, aim = `aim pitch ${pitchFor()}°`;
   // start slowing after the second ring so there is room before the runway
   const slowing = S.rings[1].hit !== null;
@@ -396,12 +396,9 @@ function draw(){
   g.setTransform(dpr,0,0,dpr,0,0);
   const s = S || newFlight(0), r = ROUTES[s.i];
   const base = Math.max(.45, w/900), groundBase = h*.8, ahead = r.dist - s.x;
-  // zoom out to keep the ground in view, and on the way in, the runway too
+  // stay close to the aircraft: only ease out a little to keep the ground in view
   const headroom = Math.min(w < 640 ? 320 : 165, h*.58);
-  let want = Math.min(base, (groundBase - headroom)/Math.max(s.y, 1));
-  const arriving = s.airborne && !s.ground && ahead > -500 && ahead < 8000;
-  if (arriving) want = Math.min(want, w*.66/(Math.max(ahead, 0) + 900));
-  want = Math.max(.028, want);
+  const want = Math.max(base*(w < 640 ? .75 : .6), Math.min(base, (groundBase - headroom)/Math.max(s.y, 1)));
   zoom = zoom && S ? zoom + (want - zoom)*.06 : want;
   const scale = zoom;
   const px = w*(.14 + .16*Math.min(1, scale/base));
@@ -454,8 +451,7 @@ function draw(){
   if (aim < w-20 && sx(r.dist+RUNWAY) > 0) {
     g.fillStyle = '#ffd166'; g.beginPath(); g.moveTo(aim,gy-4); g.lineTo(aim-9,gy-20); g.lineTo(aim+9,gy-20); g.fill();
     text('LAND HERE', aim, gy-70, 13, '#ffd166', 'center');
-  } else if (s.airborne && ahead > 0) {
-    box(w-200, h*.66-18, 144, 26); text(`Airport ${(ahead/1000).toFixed(1)} km ▶`, w-128, h*.66, 13, '#ffd166', 'center');
+
   }
 
   for (const ring of s.rings) {
@@ -466,7 +462,7 @@ function draw(){
   }
 
   // airliner
-  g.save(); g.translate(px, py - 14); g.rotate(-s.pitch*D2R);
+  g.save(); g.translate(px, py - 14); g.rotate(-s.pitch*D2R); g.scale(1.25, 1.25);
   if (s.gear) {
     g.fillStyle = '#222';
     for (const x of [-8,30]) { g.fillRect(x-1,4,3,9); g.beginPath(); g.arc(x,13,4,0,7); g.fill(); }
@@ -489,12 +485,28 @@ function routeMap(w, r){
   const end = r.dist + 900, top = r.alt*1.35;
   const mx = d => x + 8 + (mw-16)*Math.max(0, Math.min(1, d/end)), my = a => y + mh - 14 - (mh-24)*Math.min(1, a/top);
   box(x,y,mw,mh);
+  tipEl.style.top = (y + mh + 6) + 'px';
+  // on the way in, the map turns into a view of the airport and your descent to it
+  const aim = r.dist + 450;
+  if (S.airborne && aim - S.x < 6000 && S.x < r.dist + RUNWAY) {
+    const from = Math.min(S.x, aim - 1200) - 200, to = r.dist + RUNWAY*.7;
+    const high = Math.max(S.y, planAt(S, from), 100)*1.15, floor = y + mh - 9;
+    const ax = d => x + 8 + (mw-16)*(d - from)/(to - from), ay = a => floor - (mh-22)*Math.min(1, a/high);
+    g.fillStyle = '#3f7a47'; g.fillRect(x+4, floor, mw-8, 6);
+    g.fillStyle = '#fff'; g.fillRect(ax(r.dist), floor, ax(to)-ax(r.dist), 4);
+    g.fillStyle = '#7fd0ff'; g.fillRect(ax(r.dist+330)-2, floor-13, 5, 13);
+    g.strokeStyle = '#ffd166'; g.lineWidth = 1.5; g.setLineDash([4,3]); g.beginPath();
+    for (let i=0;i<=30;i++){ const d = from + (aim-from)*i/30; g.lineTo(ax(d), ay(planAt(S, d))); }
+    g.stroke(); g.setLineDash([]);
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(ax(S.x), ay(S.y), 4, 0, 7); g.fill();
+    text('AIRPORT VIEW', x+mw-8, y+13, 11, '#ffd166', 'right');
+    return;
+  }
   g.strokeStyle = '#ffd166'; g.lineWidth = 2; g.beginPath(); plan(S).forEach(([d,a]) => g.lineTo(mx(d), my(a))); g.stroke();
   for (const k of S.rings) { g.fillStyle = k.hit === null ? '#ffd166' : k.hit ? '#62d3a6' : '#e56b6f'; g.beginPath(); g.arc(mx(k.x), my(k.y), 4, 0, 7); g.fill(); }
   const [from, to] = r.name.split(' → ');
   text(from, x+8, y+mh-3, 10, '#8fb0d0'); text(to, x+mw-8, y+mh-3, 10, '#8fb0d0', 'right');
   g.fillStyle = '#fff'; g.beginPath(); g.arc(mx(S.x), my(S.y), 5, 0, 7); g.fill();
-  tipEl.style.top = (y + mh + 6) + 'px';
 }
 function hud(w, h, r){
   const toRwy = r.dist - S.x;
