@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Captain's Seat</title>
+<meta name="claude:search" content="Captain's Seat is a side-view airline pilot game. You take off, fly through waypoint rings and land an airliner, managing throttle, pitch, flaps, gear and brakes, then get a score. It works with a keyboard or touch buttons; a flight simulator or plane landing game.">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;background:#0b1622;color:#e8f1fb;font:14px/1.45 system-ui,sans-serif}
+  body{display:flex;flex-direction:column}
+  #view{flex:1;position:relative;min-height:0}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  #pad{display:flex;flex-wrap:wrap;gap:6px;padding:8px;justify-content:center;background:#101f30}
+  button{font:600 13px system-ui,sans-serif;color:#e8f1fb;background:#22405e;border:1px solid #3c668f;border-radius:8px;padding:10px 12px;min-width:62px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+  button.on{background:#2f8f6b;border-color:#62d3a6}
+  button:focus-visible{outline:2px solid #ffd166}
+  #menu{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(7,14,24,.82);padding:12px;overflow:auto}
+  .card{width:min(540px,100%);max-height:100%;overflow:auto;background:#13263b;border:1px solid #30557c;border-radius:14px;padding:20px}
+  h1{font-size:24px;margin-bottom:6px}
+  .card p{margin:8px 0;color:#bcd0e6}
+  .route{display:flex;justify-content:space-between;gap:10px;width:100%;margin-top:8px;text-align:left}
+  table{width:100%;border-collapse:collapse;margin:10px 0}
+  td{padding:4px 0;border-bottom:1px solid #2a4766}
+  td:last-child{text-align:right}
+</style>
+</head>
+<body>
+<div id="view">
+  <canvas id="c"></canvas>
+  <div id="menu"><div class="card" id="card"></div></div>
+</div>
+<div id="pad">
+  <button data-hold="up">Nose up ↑</button>
+  <button data-hold="down">Nose down ↓</button>
+  <button data-hold="thrUp">Power + (W)</button>
+  <button data-hold="thrDn">Power − (S)</button>
+  <button data-tap="flaps" id="bF">Flaps (F)</button>
+  <button data-tap="gear" id="bG">Gear (G)</button>
+  <button data-tap="level" id="bL">Level hold (L)</button>
+  <button data-hold="brake" id="bB">Brake (B)</button>
+  <button data-tap="pause">Pause (P)</button>
+</div>
+<script>
+"use strict";
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+const menu = document.getElementById('menu'), card = document.getElementById('card');
+const RUNWAY = 2800, KT = 1.944, FT = 3.281, D2R = Math.PI/180;
+const ROUTES = [
+  {id:'r1', name:'Manila → Clark', level:'Easy: calm air', dist:14000, alt:600, wind:0, gust:0},
+  {id:'r2', name:'Cebu → Davao', level:'Medium: headwind and bumps', dist:20000, alt:900, wind:6, gust:2},
+  {id:'r3', name:'Iloilo → Baguio', level:'Hard: gusty crosswinds aloft', dist:24000, alt:1100, wind:9, gust:5},
+];
+let S = null, running = false, paused = false;
+const held = {};
+let best = {};
+try { best = JSON.parse(localStorage.getItem('captain-best') || '{}'); } catch {}
+
+function newFlight(i){
+  const r = ROUTES[i];
+  const rings = [.4,.52,.64].map((f,k)=>({x:r.dist*f, y:r.alt*[.85,1.1,.8][k], hit:null}));
+  return {i, x:60, y:0, vx:0, vy:0, pitch:0, thr:0, flaps:0, gear:true, level:false,
+    ground:true, airborne:false, t:0, comfort:100, rings, msg:'', msgT:0, touch:null,
+    stall:false, over:false, ias:0, gust:0, aoa:0};
+}
+function say(m, t=3){ S.msg = m; S.msgT = t; }
+const destStart = () => ROUTES[S.i].dist;
+
+function step(dt){
+  const r = ROUTES[S.i];
+  S.t += dt; S.msgT -= dt;
+  S.gust = S.ground ? 0 : r.gust*(Math.sin(S.t*1.3)*.6 + Math.sin(S.t*3.1)*.4);
+  const air = S.vx + (S.y > 5 ? r.wind + S.gust : r.wind*.5);
+  const V = Math.hypot(air, S.vy);
+  S.ias = V;
+
+  const rate = (held.up?1:0) - (held.down?1:0);
+  if (rate) { S.level = false; S.pitch += rate*5*dt; }
+  const gamma = V > 20 ? Math.atan2(S.vy, air)/D2R : 0;
+  if (S.level && !S.ground) {
+    // hold vertical speed at zero
+    const want = gamma - S.vy*.8 + (686700/(.5*1.225*125*V*V) - .3 - S.flaps*.25)/.09;
+    S.pitch += Math.max(-4*dt, Math.min(4*dt, want - S.pitch));
+  }
+  S.pitch = Math.max(S.ground?0:-12, Math.min(20, S.pitch));
+  if (held.thrUp) S.thr = Math.min(1, S.thr + .5*dt);
+  if (held.thrDn) S.thr = Math.max(0, S.thr - .5*dt);
+
+  S.aoa = S.pitch - gamma;
+  const aMax = 15;
+  let CL = .3 + .09*Math.min(S.aoa, aMax) + S.flaps*.25;
+  S.stall = !S.ground && (S.aoa > aMax || V < 55);
+  if (S.stall) CL *= .6;
+  CL = Math.max(-.5, CL);
+  const q = .5*1.225*V*V*125;
+  const L = q*CL;
+  const D = q*(.022 + .045*CL*CL + S.flaps*.022 + (S.gear?.018:0) + (S.stall?.08:0));
+  const T = S.thr*240000, m = 70000, W = m*9.81, gr = gamma*D2R;
+  let ax = (T*Math.cos(S.pitch*D2R) - D*Math.cos(gr) - L*Math.sin(gr))/m;
+  let ay = (T*Math.sin(S.pitch*D2R) - D*Math.sin(gr) + L*Math.cos(gr) - W)/m;
+
+  if (S.ground) {
+    const roll = (held.brake ? 4.2 : .15);
+    S.vx = Math.max(0, S.vx + (ax - (S.vx > 0 ? roll : 0))*dt);
+    S.vy = 0;
+    if (ay > 0 && S.pitch > 3) { S.ground = false; S.airborne = true; S.vy = .5; say('Positive climb. Press G for gear up.'); }
+    if (S.pitch > 12.5) return finish(false, 'Tail strike', 'The nose was too high on the runway. Keep rotation under 12°.');
+  } else {
+    S.vx += ax*dt; S.vy += ay*dt;
+    if (S.stall) S.pitch -= 4*dt;
+  }
+  S.x += S.vx*dt; S.y += S.vy*dt;
+
+  // passenger comfort
+  const load = Math.abs(L/W - 1);
+  if (!S.ground && load > .3) S.comfort -= (load - .3)*12*dt;
+  if (S.stall) S.comfort -= 8*dt;
+  if ((S.gear && V*KT > 270) || (S.flaps && V*KT > 250)) { S.comfort -= 5*dt; say('Overspeed! Reduce power or retract gear and flaps.', .5); }
+  S.comfort = Math.max(0, S.comfort);
+
+  for (const ring of S.rings)
+    if (ring.hit === null && S.x >= ring.x) {
+      ring.hit = Math.abs(S.y - ring.y) < 70;
+      say(ring.hit ? 'Waypoint captured!' : 'Waypoint missed.');
+    }
+
+  if (!S.ground && S.y <= 0) touchdown();
+  else if (S.ground && S.airborne && S.vx < 1) land();
+  else if (S.ground) {
+    const d = S.x - destStart();
+    if (!S.airborne && S.x > RUNWAY) return finish(false, 'Runway overrun', 'You ran out of runway before lifting off. Use full power and flaps 1, then raise the nose at 150 kt.');
+    if (S.airborne && d > RUNWAY) return finish(false, 'Runway overrun', 'You did not stop in time. Touch down earlier and slower, and hold the brake.');
+  }
+  if (!S.over && S.x > destStart() + RUNWAY + 1500) finish(false, 'Missed the airport', 'You flew past the destination. Watch the distance readout and start down early.');
+}
+
+function touchdown(){
+  const sink = -S.vy*FT*60, d = S.x - destStart();
+  S.y = 0;
+  if (d < 0 || d > RUNWAY) return finish(false, 'Off-runway landing', 'You touched the ground outside the runway.');
+  if (!S.gear) return finish(false, 'Gear-up landing', 'Lower the gear (G) before landing.');
+  if (sink > 700) return finish(false, 'Hard crash', `You hit at ${sink|0} ft/min. Flare gently: raise the nose just above the runway.`);
+  if (S.pitch < -.5) return finish(false, 'Nose gear collapse', 'The nose wheel hit first. Land with the nose slightly up.');
+  S.ground = true; S.airborne = true; S.level = false; S.vy = 0;
+  S.pitch = Math.max(0, Math.min(S.pitch, 8));
+  if (!S.touch) { S.touch = {sink, d}; say('Touchdown. Cut power (S) and hold B to brake.', 6); }
+}
+
+function land(){
+  const {sink, d} = S.touch;
+  const parts = [
+    ['Touchdown (' + (sink|0) + ' ft/min)', Math.round(Math.max(0, 40 - Math.max(0, sink-120)*.07))],
+    ['Touchdown point', Math.round(Math.max(0, 20 - Math.abs(d-450)*.02))],
+    ['Passenger comfort', Math.round(S.comfort*.25)],
+    ['Waypoints', S.rings.filter(r=>r.hit).length*5],
+  ];
+  const score = parts.reduce((a,p)=>a+p[1], 0);
+  const id = ROUTES[S.i].id;
+  best[id] = Math.max(best[id]||0, score);
+  try { localStorage.setItem('captain-best', JSON.stringify(best)); } catch {}
+  const rank = score>=85?'Senior Captain':score>=65?'Captain':score>=45?'First Officer':'Cadet';
+  finish(true, `Landed: ${score}/100`, `Rank for this flight: ${rank}.`, parts);
+}
+
+function finish(ok, title, text, parts){
+  S.over = true; running = false;
+  card.innerHTML = `<h1>${ok?'🛬':'⚠️'} ${title}</h1><p>${text}</p>` +
+    (parts ? `<table>${parts.map(p=>`<tr><td>${p[0]}</td><td>${p[1]}</td></tr>`).join('')}</table>` : '') +
+    `<button class="route" id="again">Fly this route again</button><button class="route" id="back">Choose a route</button>`;
+  menu.style.display = 'flex';
+  const i = S.i;
+  document.getElementById('again').onclick = () => start(i);
+  document.getElementById('back').onclick = showMenu;
+}
+
+function showMenu(){
+  running = false;
+  card.innerHTML = `<h1>✈️ Captain's Seat</h1>
+  <p>Take off, pass through the rings, land at your destination and stop on the runway.</p>
+  <p><b>Takeoff:</b> press F once for flaps, hold W for full power, raise the nose to about 10° at 150 kt, then G for gear up.<br>
+  <b>Cruise:</b> climb to each ring. L holds level flight.<br>
+  <b>Landing:</b> after the last ring, reduce power and set flaps 2–3 below 250 kt. Gear down. Aim for 135–150 kt, keep the glide marker centred, raise the nose a little just above the runway, then cut power and brake.</p>` +
+  ROUTES.map((r,i)=>`<button class="route" data-r="${i}"><span>${r.name}<br><small>${r.level}</small></span><span>${best[r.id]!=null?'Best '+best[r.id]:''}</span></button>`).join('');
+  menu.style.display = 'flex';
+  card.querySelectorAll('[data-r]').forEach(b => b.onclick = () => start(+b.dataset.r));
+}
+function start(i){
+  S = newFlight(i); running = true; paused = false;
+  for (const k in held) held[k] = false;
+  menu.style.display = 'none';
+  document.activeElement.blur();
+  say('Cleared for takeoff. Flaps (F), then full power (W).', 8);
+}
+
+function tap(k){
+  if (!running) return;
+  if (k === 'pause') { paused = !paused; return; }
+  if (paused) return;
+  if (k === 'flaps') { S.flaps = (S.flaps+1)%4; say('Flaps ' + S.flaps, 1.5); }
+  if (k === 'gear') { if (S.ground) say('Gear stays down on the ground.'); else { S.gear = !S.gear; say('Gear ' + (S.gear?'down':'up'), 1.5); } }
+  if (k === 'level') { if (S.ground || S.y < 100) say('Level hold works above 330 ft.'); else S.level = !S.level; }
+}
+const KEYS = {ArrowUp:'up', ArrowDown:'down', KeyW:'thrUp', KeyS:'thrDn', KeyB:'brake', Space:'brake'};
+const TAPS = {KeyF:'flaps', KeyG:'gear', KeyL:'level', KeyP:'pause'};
+addEventListener('keydown', e => {
+  if (!running) return;
+  if (KEYS[e.code]) { held[KEYS[e.code]] = true; e.preventDefault(); }
+  if (TAPS[e.code] && !e.repeat) tap(TAPS[e.code]);
+});
+addEventListener('keyup', e => { if (KEYS[e.code]) held[KEYS[e.code]] = false; });
+addEventListener('blur', () => { for (const k in held) held[k] = false; });
+document.querySelectorAll('[data-hold]').forEach(b => {
+  const k = b.dataset.hold;
+  b.onpointerdown = e => { b.setPointerCapture(e.pointerId); held[k] = true; };
+  b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => held[k] = false;
+  b.oncontextmenu = e => e.preventDefault();
+});
+document.querySelectorAll('[data-tap]').forEach(b => b.onclick = () => tap(b.dataset.tap));
+
+/* ---------- drawing ---------- */
+function text(t, x, y, size=13, color='#e8f1fb', align='left'){
+  g.font = `600 ${size}px system-ui,sans-serif`; g.fillStyle = color; g.textAlign = align; g.fillText(t, x, y);
+}
+function box(x,y,w,h){ g.fillStyle = 'rgba(8,18,30,.72)'; g.fillRect(x,y,w,h); }
+
+function draw(){
+  const w = cv.clientWidth, h = cv.clientHeight, dpr = devicePixelRatio||1;
+  if (cv.width !== Math.round(w*dpr) || cv.height !== Math.round(h*dpr)) { cv.width = w*dpr; cv.height = h*dpr; }
+  g.setTransform(dpr,0,0,dpr,0,0);
+  const s = S || newFlight(0), r = ROUTES[s.i];
+  const scale = Math.max(.45, w/900);
+  const px = w*.3, groundBase = h*.8;
+  const py = Math.max(h*.5, groundBase - s.y*scale);
+  const sy = a => py + (s.y - a)*scale, sx = x => px + (x - s.x)*scale;
+
+  const sky = g.createLinearGradient(0,0,0,h);
+  sky.addColorStop(0,'#27598f'); sky.addColorStop(1,'#a9d4f0');
+  g.fillStyle = sky; g.fillRect(0,0,w,h);
+
+  // clouds and mountains (parallax)
+  g.fillStyle = 'rgba(255,255,255,.75)';
+  for (let i=0;i<9;i++){
+    const span = w+300, cx = ((i*397 - s.x*scale*.25) % span + span) % span - 150;
+    const cy = 40 + (i*83)%(h*.45) + s.y*scale*.05;
+    g.beginPath(); g.ellipse(cx,cy,55,15,0,0,7); g.ellipse(cx+28,cy-10,32,18,0,0,7); g.fill();
+  }
+  const gy = sy(0), hy = groundBase + Math.min(h*.12, s.y*scale*.08);
+  g.fillStyle = '#6b8fae';
+  g.beginPath(); g.moveTo(0,h);
+  for (let x=0;x<=w+20;x+=20){ const u = x + s.x*.06; g.lineTo(x, hy - 50 - 35*Math.sin(u*.009) - 18*Math.sin(u*.027)); }
+  g.lineTo(w,h); g.fill();
+
+  if (gy < h) {
+    g.fillStyle = '#3f7a47'; g.fillRect(0,gy,w,h-gy);
+    for (const [a,name] of [[0,'DEPARTURE'],[r.dist,'DESTINATION']]) {
+      const x0 = sx(a), x1 = sx(a+RUNWAY);
+      if (x1 < 0 || x0 > w) continue;
+      g.fillStyle = '#383d44'; g.fillRect(x0,gy,x1-x0,16);
+      g.fillStyle = '#fff';
+      for (let m=60;m<RUNWAY;m+=100) g.fillRect(sx(a+m),gy+7,40*scale,2);
+      g.fillStyle = '#ffd166'; g.fillRect(sx(a+350),gy,200*scale,4);
+      g.fillStyle = '#d8dee6'; g.fillRect(sx(a+200),gy-26,70*scale,26); g.fillRect(sx(a+330),gy-55,8,55);
+      g.fillStyle = '#7fd0ff'; g.fillRect(sx(a+330)-6,gy-64,20,11);
+      text(name, sx(a+200), gy+34, 12, '#fff');
+    }
+    // trees give a sense of speed near the ground
+    g.fillStyle = '#2c5c36';
+    for (let m=Math.floor((s.x-px/scale)/90)*90; sx(m)<w; m+=90)
+      if ((m<-50 || m>RUNWAY) && (m<r.dist-50 || m>r.dist+RUNWAY)) { g.beginPath(); g.arc(sx(m), gy-5, 7, 0, 7); g.fill(); }
+  }
+
+  for (const ring of s.rings) {
+    const x = sx(ring.x), y = sy(ring.y);
+    if (x < -40 || x > w+40) continue;
+    g.strokeStyle = ring.hit === null ? '#ffd166' : ring.hit ? '#62d3a6' : '#e56b6f';
+    g.lineWidth = 5; g.beginPath(); g.ellipse(x,y,16,70*scale,0,0,7); g.stroke();
+  }
+
+  // airliner
+  g.save(); g.translate(px, py - 14); g.rotate(-s.pitch*D2R);
+  if (s.gear) {
+    g.fillStyle = '#222';
+    for (const x of [-8,30]) { g.fillRect(x-1,4,3,9); g.beginPath(); g.arc(x,13,4,0,7); g.fill(); }
+  }
+  g.fillStyle = '#c8392f'; g.beginPath(); g.moveTo(-46,-4); g.lineTo(-56,-32); g.lineTo(-42,-32); g.lineTo(-24,-6); g.fill();
+  g.fillStyle = '#f5f7fa'; g.beginPath(); g.moveTo(-50,-7); g.lineTo(34,-9); g.quadraticCurveTo(58,-4,50,4); g.lineTo(34,8); g.lineTo(-24,8); g.fill();
+  g.fillStyle = '#274c73'; for (let x=-28;x<30;x+=7) g.fillRect(x,-4,3,3); g.fillRect(40,-6,8,4);
+  g.fillStyle = '#9fb0c2'; g.beginPath(); g.moveTo(10,2); g.lineTo(-18,16); g.lineTo(-8,17); g.lineTo(24,3); g.fill();
+  if (s.flaps) { g.fillStyle = '#ffd166'; g.save(); g.translate(-10,13); g.rotate(-s.flaps*.22); g.fillRect(-9,-1,9,3); g.restore(); }
+  g.fillStyle = '#56697d'; g.fillRect(2,9,17,8);
+  g.restore();
+
+  if (!S) return;
+  hud(w, h, r);
+}
+
+function hud(w, h, r){
+  const toRwy = r.dist - S.x;
+  const rows = [
+    ['SPEED', Math.round(S.ias*KT) + ' kt'],
+    ['ALT', Math.round(S.y*FT) + ' ft'],
+    ['V/S', Math.round(S.vy*FT*60/10)*10 + ' fpm'],
+    ['PITCH', S.pitch.toFixed(1) + '°'],
+    ['POWER', Math.round(S.thr*100) + '%'],
+    ['FLAPS', S.flaps], ['GEAR', S.gear?'DOWN':'UP'],
+  ];
+  box(8,8,138,rows.length*19+12);
+  rows.forEach((p,i)=>{ text(p[0],16,28+i*19,11,'#8fb0d0'); text(p[1],138,28+i*19,14,'#e8f1fb','right'); });
+  box(w-176,8,168,64);
+  text(toRwy > 0 ? `Runway in ${(toRwy/1000).toFixed(1)} km` : 'Over destination', w-168, 28);
+  text(`Comfort ${Math.round(S.comfort)}%`, w-168, 46);
+  text(`Rings ${S.rings.filter(x=>x.hit).length}/${S.rings.length}${r.wind?`  Wind ${Math.round(r.wind*KT)} kt`:''}`, w-168, 64);
+
+  // glide path marker: 3° path to the touchdown zone
+  if (toRwy < 12000 && toRwy > -600 && S.airborne && !S.ground) {
+    const ideal = Math.max(0, (toRwy+450)*Math.tan(3*D2R));
+    const off = Math.max(-1, Math.min(1, (ideal - S.y)/Math.max(30, ideal*.4)));
+    const x = w-30, mid = h*.5;
+    box(x-16,mid-80,32,160);
+    g.fillStyle = '#fff'; g.fillRect(x-9,mid-1,18,2);
+    const y = mid - off*65;
+    g.fillStyle = Math.abs(off) < .3 ? '#62d3a6' : '#ff9f68';
+    g.beginPath(); g.moveTo(x,y-8); g.lineTo(x+8,y); g.lineTo(x,y+8); g.lineTo(x-8,y); g.fill();
+    text('GLIDE', x, mid-86, 11, '#fff', 'center');
+    text(off > .3 ? 'LOW' : off < -.3 ? 'HIGH' : 'ON', x, mid+96, 11, '#fff', 'center');
+  }
+  if (S.stall) text('STALL — nose down, add power', w/2, h*.3, 18, '#ff5d5d', 'center');
+  if (S.msgT > 0) { g.font = '600 14px system-ui'; const tw = Math.min(w-16, g.measureText(S.msg).width+24); box((w-tw)/2, h-36, tw, 28); text(S.msg, w/2, h-17, w<480?11:14, '#ffd166', 'center'); }
+  if (paused) text('PAUSED', w/2, h/2, 30, '#fff', 'center');
+  document.getElementById('bF').textContent = `Flaps ${S.flaps} (F)`;
+  document.getElementById('bG').classList.toggle('on', S.gear);
+  document.getElementById('bL').classList.toggle('on', S.level);
+  document.getElementById('bB').classList.toggle('on', !!held.brake);
+}
+
+let last = performance.now();
+function loop(now){
+  let dt = Math.min(.1, (now-last)/1000); last = now;
+  while (running && !paused && dt > 0) { step(Math.min(dt, 1/60)); dt -= 1/60; }
+  draw();
+  requestAnimationFrame(loop);
+}
+// a flight in progress survives a page update, resuming paused
+window.claude?.hot?.snapshot(() => running ? S : null);
+function boot(saved){ showMenu(); if (saved && saved.rings) { S = saved; running = paused = true; menu.style.display = 'none'; } }
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
