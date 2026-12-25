@@ -19,6 +19,8 @@
   .card{width:min(540px,100%);max-height:100%;overflow:auto;background:#13263b;border:1px solid #30557c;border-radius:14px;padding:20px}
   h1{font-size:24px;margin-bottom:6px}
   .card p{margin:8px 0;color:#bcd0e6}
+  #cap{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);background:rgba(8,18,30,.82);border-radius:8px;padding:6px 12px;text-align:center;pointer-events:none}
+  #cap:empty{display:none}
   .route{display:flex;justify-content:space-between;gap:10px;width:100%;margin-top:8px;text-align:left}
   table{width:100%;border-collapse:collapse;margin:10px 0}
   td{padding:4px 0;border-bottom:1px solid #2a4766}
@@ -28,6 +30,7 @@
 <body>
 <div id="view">
   <canvas id="c"></canvas>
+  <div id="cap" aria-live="polite"></div>
   <div id="menu"><div class="card" id="card"></div></div>
 </div>
 <div id="pad">
@@ -40,6 +43,7 @@
   <button data-tap="level" id="bL">Level hold (L)</button>
   <button data-hold="brake" id="bB">Brake (B)</button>
   <button data-tap="pause">Pause (P)</button>
+  <button data-tap="voice" id="bV">Voice (V)</button>
 </div>
 <script>
 "use strict";
@@ -56,12 +60,51 @@ const held = {};
 let best = {};
 try { best = JSON.parse(localStorage.getItem('captain-best') || '{}'); } catch {}
 
+/* ---------- captain's voice ---------- */
+const tts = window.speechSynthesis, capEl = document.getElementById('cap');
+let voiceOn = true, capTimer = 0;
+try { voiceOn = localStorage.getItem('captain-voice') !== 'off'; } catch {}
+function hush(){ tts?.cancel(); capEl.textContent = ''; }
+// urgent callouts cut off whatever is being said; announcements wait their turn
+function speak(line, urgent){
+  capEl.textContent = 'Captain: ' + line;
+  clearTimeout(capTimer); capTimer = setTimeout(() => capEl.textContent = '', Math.max(2500, line.length*75));
+  if (!voiceOn || !tts) return;
+  if (urgent) tts.cancel();
+  const u = new SpeechSynthesisUtterance(line);
+  const en = tts.getVoices().filter(v => v.lang.startsWith('en'));
+  const v = en.find(v => /\b(male|daniel|david|alex|george|mark|guy|fred)\b/i.test(v.name)) || en[0];
+  if (v) u.voice = v;
+  u.lang = v ? v.lang : 'en-US'; u.pitch = .8; u.rate = urgent ? 1.15 : .95;
+  tts.speak(u);
+}
+function once(key, line, urgent){
+  if (S.said[key]) return;
+  S.said[key] = true; speak(line, urgent);
+}
+function callouts(){
+  const r = ROUTES[S.i], toRwy = r.dist - S.x, kt = S.ias*KT, feet = S.y*FT;
+  if (!S.airborne) { if (kt >= 150) once('rotate', 'Rotate.', true); return; }
+  if (S.stall && S.t > (S.nextStall||0)) { S.nextStall = S.t + 4; speak('Stall! Nose down! More power!', true); }
+  if (!S.ground) {
+    if (feet > 30) once('climb', 'Positive climb. Gear up.', true);
+    if (feet > 800 && r.gust) once('bumps', 'Folks, we have some bumpy air ahead. Please keep your seat belts fastened.');
+    if (S.rings.every(x => x.hit !== null)) once('descent', 'Ladies and gentlemen, we are starting our descent. Please return to your seats and fasten your seat belts.');
+    if (toRwy < 3500) once('seats', 'Cabin crew, seats for landing.');
+    if (toRwy < 2000 && S.vy < 0) {
+      // only the lowest height passed is spoken, so a fast descent doesn't stack numbers
+      const passed = [500,100,50,30,20,10].filter(n => feet <= n && !S.said['h'+n]);
+      if (passed.length) { passed.forEach(n => S.said['h'+n] = true); speak(String(passed.at(-1)), true); }
+    }
+  }
+}
+
 function newFlight(i){
   const r = ROUTES[i];
   const rings = [.4,.52,.64].map((f,k)=>({x:r.dist*f, y:r.alt*[.85,1.1,.8][k], hit:null}));
   return {i, x:60, y:0, vx:0, vy:0, pitch:0, thr:0, flaps:0, gear:true, level:false,
     ground:true, airborne:false, t:0, comfort:100, rings, msg:'', msgT:0, touch:null,
-    stall:false, over:false, ias:0, gust:0, aoa:0};
+    stall:false, over:false, ias:0, gust:0, aoa:0, said:{}};
 }
 function say(m, t=3){ S.msg = m; S.msgT = t; }
 const destStart = () => ROUTES[S.i].dist;
@@ -143,7 +186,8 @@ function touchdown(){
   if (S.pitch < -.5) return finish(false, 'Nose gear collapse', 'The nose wheel hit first. Land with the nose slightly up.');
   S.ground = true; S.airborne = true; S.level = false; S.vy = 0;
   S.pitch = Math.max(0, Math.min(S.pitch, 8));
-  if (!S.touch) { S.touch = {sink, d}; say('Touchdown. Cut power (S) and hold B to brake.', 6); }
+  if (!S.touch) { S.touch = {sink, d}; say('Touchdown. Cut power (S) and hold B to brake.', 6);
+    speak(sink < 250 ? 'Touchdown. Nice and smooth. Brakes.' : 'Touchdown. That was a firm one. Brakes.', true); }
 }
 
 function land(){
@@ -159,11 +203,13 @@ function land(){
   best[id] = Math.max(best[id]||0, score);
   try { localStorage.setItem('captain-best', JSON.stringify(best)); } catch {}
   const rank = score>=85?'Senior Captain':score>=65?'Captain':score>=45?'First Officer':'Cadet';
+  speak(`Ladies and gentlemen, welcome to ${ROUTES[S.i].name.split(' → ')[1]}. Thank you for flying with us.`, true);
   finish(true, `Landed: ${score}/100`, `Rank for this flight: ${rank}.`, parts);
 }
 
 function finish(ok, title, text, parts){
   S.over = true; running = false;
+  if (!ok) speak(title + '. Let us try that one again.', true);
   card.innerHTML = `<h1>${ok?'🛬':'⚠️'} ${title}</h1><p>${text}</p>` +
     (parts ? `<table>${parts.map(p=>`<tr><td>${p[0]}</td><td>${p[1]}</td></tr>`).join('')}</table>` : '') +
     `<button class="route" id="again">Fly this route again</button><button class="route" id="back">Choose a route</button>`;
@@ -174,7 +220,7 @@ function finish(ok, title, text, parts){
 }
 
 function showMenu(){
-  running = false;
+  running = false; hush();
   card.innerHTML = `<h1>✈️ Captain's Seat</h1>
   <p>Take off, pass through the rings, land at your destination and stop on the runway.</p>
   <p><b>Takeoff:</b> press F once for flaps, hold W for full power, raise the nose to about 10° at 150 kt, then G for gear up.<br>
@@ -190,19 +236,27 @@ function start(i){
   menu.style.display = 'none';
   document.activeElement.blur();
   say('Cleared for takeoff. Flaps (F), then full power (W).', 8);
+  const [from, to] = ROUTES[i].name.split(' → ');
+  speak(`Good day, this is your captain speaking. Welcome aboard our flight from ${from} to ${to}. Cabin crew, prepare for takeoff.`, true);
 }
 
 function tap(k){
+  if (k === 'voice') {
+    voiceOn = !voiceOn; if (!voiceOn) tts?.cancel();
+    try { localStorage.setItem('captain-voice', voiceOn ? 'on' : 'off'); } catch {}
+    showVoice(); return;
+  }
   if (!running) return;
-  if (k === 'pause') { paused = !paused; return; }
+  if (k === 'pause') { paused = !paused; if (paused) hush(); return; }
   if (paused) return;
   if (k === 'flaps') { S.flaps = (S.flaps+1)%4; say('Flaps ' + S.flaps, 1.5); }
   if (k === 'gear') { if (S.ground) say('Gear stays down on the ground.'); else { S.gear = !S.gear; say('Gear ' + (S.gear?'down':'up'), 1.5); } }
   if (k === 'level') { if (S.ground || S.y < 100) say('Level hold works above 330 ft.'); else S.level = !S.level; }
 }
 const KEYS = {ArrowUp:'up', ArrowDown:'down', KeyW:'thrUp', KeyS:'thrDn', KeyB:'brake', Space:'brake'};
-const TAPS = {KeyF:'flaps', KeyG:'gear', KeyL:'level', KeyP:'pause'};
+const TAPS = {KeyF:'flaps', KeyG:'gear', KeyL:'level', KeyP:'pause', KeyV:'voice'};
 addEventListener('keydown', e => {
+  if (e.code === 'KeyV' && !e.repeat) return tap('voice');
   if (!running) return;
   if (KEYS[e.code]) { held[KEYS[e.code]] = true; e.preventDefault(); }
   if (TAPS[e.code] && !e.repeat) tap(TAPS[e.code]);
@@ -216,6 +270,13 @@ document.querySelectorAll('[data-hold]').forEach(b => {
   b.oncontextmenu = e => e.preventDefault();
 });
 document.querySelectorAll('[data-tap]').forEach(b => b.onclick = () => tap(b.dataset.tap));
+
+function showVoice(){
+  const b = document.getElementById('bV');
+  b.classList.toggle('on', voiceOn && !!tts);
+  b.textContent = !tts ? 'No voice here' : voiceOn ? 'Voice on (V)' : 'Voice off (V)';
+}
+showVoice(); tts?.getVoices();
 
 /* ---------- drawing ---------- */
 function text(t, x, y, size=13, color='#e8f1fb', align='left'){
@@ -336,7 +397,7 @@ function hud(w, h, r){
 let last = performance.now();
 function loop(now){
   let dt = Math.min(.1, (now-last)/1000); last = now;
-  while (running && !paused && dt > 0) { step(Math.min(dt, 1/60)); dt -= 1/60; }
+  while (running && !paused && dt > 0) { step(Math.min(dt, 1/60)); if (running) callouts(); dt -= 1/60; }
   draw();
   requestAnimationFrame(loop);
 }
