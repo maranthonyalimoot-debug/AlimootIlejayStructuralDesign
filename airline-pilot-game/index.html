@@ -46,6 +46,7 @@
   <button data-tap="level" id="bL">Level hold (L)</button>
   <button data-hold="brake" id="bB">Brake (B)</button>
   <button data-tap="pause">Pause (P)</button>
+  <button data-tap="ap" id="bA">Autopilot (A)</button>
   <button data-tap="voice" id="bV">Voice (V)</button>
 </div>
 <script>
@@ -161,10 +162,40 @@ function coach(){
   if (err < -40) return ['down', `Descend to the path: ${aim}${power}`, 'You are above the flight path. Nose down.'];
   return ['on', `On the path ✓ ${aim}${power}`];
 }
+function setAp(on){
+  S.ap = on; S.apBrake = false; S.level = false; if (on) S.usedAp = true;
+  say(on ? 'Autopilot ON' : 'Autopilot OFF. You have control.', 2.5);
+  speak(on ? 'Autopilot engaged.' : 'Autopilot off. You have control.', true);
+}
+// works the controls by following the same steps the coach gives a player
+function autopilot(dt){
+  const r = ROUTES[S.i];
+  if (held.up || held.down || held.thrUp || held.thrDn || held.brake) return setAp(false);
+  const [id] = coach(), kt = S.ias*KT, arriving = S.rings.every(k => k.hit !== null);
+  if (id === 'flaps') S.flaps = 1;
+  if (id === 'clean') S.flaps = 0;
+  if (id === 'flap3') S.flaps = 3;
+  if (id === 'gearup') S.gear = false;
+  if (id === 'geardn') S.gear = true;
+  S.apBrake = id === 'brake';
+  let pitch = null, power;
+  if (!S.airborne) { power = 1; pitch = kt >= 150 ? 10 : 0; }
+  else if (S.ground) power = 0;
+  else {
+    const target = arriving ? 144 : S.rings[1].hit !== null ? 170 : 210;
+    // autoland: ease the sink rate down with height, keeping some power until just above the runway
+    const flaring = arriving && S.y < 22 && r.dist - S.x < 700;
+    power = flaring ? (S.y < 4 ? 0 : .35) : Math.max(0, Math.min(1, S.thr + (target - kt)*.05));
+    pitch = flaring ? Math.max(0, Math.min(11, S.pitch + (-.6 - S.y*.12 - S.vy)*2.5)) : pitchFor();
+  }
+  S.thr += Math.max(-.5*dt, Math.min(.5*dt, power - S.thr));
+  if (pitch !== null) S.pitch += Math.max(-5*dt, Math.min(8*dt, pitch - S.pitch));
+}
 function guide(){
   if (!running) { tipEl.textContent = ''; return; }
   const [id, shown, spoken] = coach();
-  tipEl.textContent = shown;
+  tipEl.textContent = S.ap ? 'AUTOPILOT on · press A to take over' : shown;
+  if (S.ap) return;
   // speak a new step once things are quiet, and never nag
   if (!paused && spoken && id !== S.lastStep && S.t > (S.nextTip||6) && !capEl.textContent) {
     S.lastStep = id; S.nextTip = S.t + 8; speak(spoken);
@@ -183,6 +214,7 @@ const destStart = () => ROUTES[S.i].dist;
 
 function step(dt){
   const r = ROUTES[S.i];
+  if (S.ap) autopilot(dt);
   S.t += dt; S.msgT -= dt;
   S.gust = S.ground ? 0 : r.gust*(Math.sin(S.t*1.3)*.6 + Math.sin(S.t*3.1)*.4);
   const air = S.vx + (S.y > 5 ? r.wind + S.gust : r.wind*.5);
@@ -215,7 +247,7 @@ function step(dt){
   let ay = (T*Math.sin(S.pitch*D2R) - D*Math.sin(gr) + L*Math.cos(gr) - W)/m;
 
   if (S.ground) {
-    const roll = (held.brake ? 4.2 : .15);
+    const roll = (held.brake || S.apBrake ? 4.2 : .15);
     S.vx = Math.max(0, S.vx + (ax - (S.vx > 0 ? roll : 0))*dt);
     S.vy = 0;
     if (ay > 0 && S.pitch > 3) { S.ground = false; S.airborne = true; S.vy = .5; say('Positive climb. Press G for gear up.'); }
@@ -272,11 +304,11 @@ function land(){
   ];
   const score = parts.reduce((a,p)=>a+p[1], 0);
   const id = ROUTES[S.i].id;
-  best[id] = Math.max(best[id]||0, score);
+  if (!S.usedAp) best[id] = Math.max(best[id]||0, score);
   try { localStorage.setItem('captain-best', JSON.stringify(best)); } catch {}
   const rank = score>=85?'Senior Captain':score>=65?'Captain':score>=45?'First Officer':'Cadet';
   speak(`Ladies and gentlemen, welcome to ${ROUTES[S.i].name.split(' → ')[1]}. Thank you for flying with us.`, true);
-  finish(true, `Landed: ${score}/100`, `Rank for this flight: ${rank}.`, parts);
+  finish(true, `Landed: ${score}/100`, S.usedAp ? 'Autopilot was used, so this score is not saved as your best.' : `Rank for this flight: ${rank}.`, parts);
 }
 
 function finish(ok, title, text, parts){
@@ -296,7 +328,7 @@ function showMenu(){
   card.innerHTML = `<h1>✈️ Captain's Seat</h1>
   <p>Take off, pass through the rings, land at your destination and stop on the runway.</p>
   <p><b>Takeoff:</b> press F once for flaps, hold W for full power, raise the nose to about 10° at 150 kt, then G for gear up.<br>
-  <b>Cruise:</b> follow the dashed flight path through each ring. The yellow box tells you what to do next. L holds level flight.<br>
+  <b>Cruise:</b> follow the dashed flight path through each ring. The yellow box tells you what to do next. Press A any time for autopilot. L holds level flight.<br>
   <b>Landing:</b> after the last ring, reduce power and set flaps 2–3 below 250 kt. Gear down. Aim for 135–150 kt, keep the path marker centred, raise the nose a little just above the runway, then cut power and brake.</p>` +
   ROUTES.map((r,i)=>`<button class="route" data-r="${i}"><span>${r.name}<br><small>${r.level}</small></span><span>${best[r.id]!=null?'Best '+best[r.id]:''}</span></button>`).join('');
   menu.style.display = 'flex';
@@ -321,12 +353,14 @@ function tap(k){
   if (!running) return;
   if (k === 'pause') { paused = !paused; if (paused) hush(); return; }
   if (paused) return;
+  if (k === 'ap') return setAp(!S.ap);
+  if (S.ap) setAp(false);
   if (k === 'flaps') { S.flaps = (S.flaps+1)%4; say('Flaps ' + S.flaps, 1.5); }
   if (k === 'gear') { if (S.ground) say('Gear stays down on the ground.'); else { S.gear = !S.gear; say('Gear ' + (S.gear?'down':'up'), 1.5); } }
   if (k === 'level') { if (S.ground || S.y < 100) say('Level hold works above 330 ft.'); else S.level = !S.level; }
 }
 const KEYS = {ArrowUp:'up', ArrowDown:'down', KeyW:'thrUp', KeyS:'thrDn', KeyB:'brake', Space:'brake'};
-const TAPS = {KeyF:'flaps', KeyG:'gear', KeyL:'level', KeyP:'pause', KeyV:'voice'};
+const TAPS = {KeyF:'flaps', KeyG:'gear', KeyL:'level', KeyP:'pause', KeyV:'voice', KeyA:'ap'};
 addEventListener('keydown', e => {
   if (e.code === 'KeyV' && !e.repeat) return tap('voice');
   if (!running) return;
@@ -363,7 +397,8 @@ function draw(){
   const s = S || newFlight(0), r = ROUTES[s.i];
   const base = Math.max(.45, w/900), groundBase = h*.8, ahead = r.dist - s.x;
   // zoom out to keep the ground in view, and on the way in, the runway too
-  let want = Math.min(base, h*.56/Math.max(s.y, 1));
+  const headroom = Math.min(w < 640 ? 320 : 165, h*.58);
+  let want = Math.min(base, (groundBase - headroom)/Math.max(s.y, 1));
   const arriving = s.airborne && !s.ground && ahead > -500 && ahead < 8000;
   if (arriving) want = Math.min(want, w*.66/(Math.max(ahead, 0) + 900));
   want = Math.max(.028, want);
@@ -411,9 +446,11 @@ function draw(){
 
   // planned flight path, and a marker pin on the touchdown zone
   const aim = sx(r.dist + 450);
-  g.strokeStyle = 'rgba(255,209,102,.95)'; g.lineWidth = 3; g.setLineDash([10,8]);
+  g.save();
+  g.beginPath(); g.rect(0,0,w,h); g.arc(px, py - 14, 72, 0, 7); g.clip('evenodd');
+  g.strokeStyle = 'rgba(255,209,102,.7)'; g.lineWidth = 2; g.setLineDash([10,8]);
   g.beginPath(); plan(s).forEach(([x,y]) => g.lineTo(sx(x), sy(y) - 14)); g.stroke();
-  g.setLineDash([]);
+  g.restore();
   if (aim < w-20 && sx(r.dist+RUNWAY) > 0) {
     g.fillStyle = '#ffd166'; g.beginPath(); g.moveTo(aim,gy-4); g.lineTo(aim-9,gy-20); g.lineTo(aim+9,gy-20); g.fill();
     text('LAND HERE', aim, gy-70, 13, '#ffd166', 'center');
@@ -495,7 +532,8 @@ function hud(w, h, r){
   document.getElementById('bF').textContent = `Flaps ${S.flaps} (F)`;
   document.getElementById('bG').classList.toggle('on', S.gear);
   document.getElementById('bL').classList.toggle('on', S.level);
-  document.getElementById('bB').classList.toggle('on', !!held.brake);
+  document.getElementById('bB').classList.toggle('on', !!(held.brake || S.apBrake));
+  document.getElementById('bA').classList.toggle('on', !!S.ap);
 }
 
 let zoom = 0, last = performance.now();
