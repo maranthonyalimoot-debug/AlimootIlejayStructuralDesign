@@ -53,6 +53,7 @@ a{color:inherit;text-underline-offset:.2em}
 .step-text{width:min(46%,680px)}
 .step:not(.step-hero) .step-text{width:min(40%,520px)}
 .step p{margin-top:22px;font-size:19px;max-width:34em}
+.step .opening{display:inline-block;margin:0 0 20px;padding:9px 14px;background:var(--ink);color:var(--gold);font-size:18px;font-weight:700;line-height:1.2}
 .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
 .no-webgl~.steps #pushTower{display:none}
 .actions>*{pointer-events:auto}
