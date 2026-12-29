@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v16';
+const CACHE_VERSION = 'v17';
 const CACHE_NAME = `alimo-ot-ilejay-${CACHE_VERSION}`;
 
 // App shell + key imagery — precached so the site is browsable offline.
@@ -9,6 +9,7 @@ const PRECACHE_URLS = [
   'js/main.js',
   'js/beam.js',
   'js/symbol.js',
+  'js/tool.js',
   'js/tower.js',
   'js/supabaseClient.js',
   'js/vendor/three.module.min.js',

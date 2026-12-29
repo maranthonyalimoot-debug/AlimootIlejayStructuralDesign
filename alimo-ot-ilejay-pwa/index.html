@@ -234,6 +234,70 @@
     </div>
   </section>
 
+  <!-- DESIGN TOOL: js/tool.js slides through the pictures -->
+  <section class="tool" id="tool">
+    <div class="wrap split">
+      <h2>From model to report.</h2>
+      <p>We build our own design tools. Here is one at work on an example office building,
+        from the analysis model to the finished calculations.</p>
+    </div>
+    <div class="wrap">
+      <div class="tool-slides" id="toolSlides" tabindex="0" role="region" aria-label="Our design tool in six pictures, scrolls sideways">
+      <figure>
+        <img src="assets/tool/1-model.webp" width="1200" height="900" alt="3D model of a six-storey concrete frame with its columns, beams, and slabs" loading="lazy">
+        <figcaption>
+          <h3>Start with the building model</h3>
+          <p>Geometry, sections, and member forces come in from the analysis model. This example has 152 columns and 338 beams.</p>
+        </figcaption>
+      </figure>
+      <figure>
+        <img src="assets/tool/2-members.webp" width="1200" height="900" alt="Table of column results with sizes, bars, and capacity ratios, all marked OK" loading="lazy">
+        <figcaption>
+          <h3>Check every member</h3>
+          <p>Each column is designed to NSCP 2015 and ACI 318M-14. The list puts the hardest-working ones first.</p>
+        </figcaption>
+      </figure>
+      <figure>
+        <img src="assets/tool/3-beam.webp" width="1200" height="900" alt="Beam window showing three cross sections with their reinforcing bars" loading="lazy">
+        <figcaption>
+          <h3>Open any beam</h3>
+          <p>See the bars at the left, middle, and right, with checks for strength, seismic detailing, deflection, and anchorage.</p>
+        </figcaption>
+      </figure>
+      <figure>
+        <img src="assets/tool/4-column.webp" width="1200" height="900" alt="Two column interaction diagrams with the load combinations plotted inside the strength curve" loading="lazy">
+        <figcaption>
+          <h3>See what a column can carry</h3>
+          <p>The blue line is the column’s design strength. Each green dot is a load combination, and every dot has to stay inside.</p>
+        </figcaption>
+      </figure>
+      <figure>
+        <img src="assets/tool/5-drawing.webp" width="1200" height="900" alt="Third floor framing plan on a drawing sheet with a Statika title block marked sample only" loading="lazy">
+        <figcaption>
+          <h3>Issue the drawings</h3>
+          <p>Framing plans, column schedules, and beam schedules come from the same design, so they match the calculations.</p>
+        </figcaption>
+      </figure>
+      <figure>
+        <img src="assets/tool/6-report.webp" width="1200" height="900" alt="Report page with step-by-step column strength formulas and code clauses" loading="lazy">
+        <figcaption>
+          <h3>Show the work</h3>
+          <p>The calculation report writes out each formula with its numbers and its code clause, ready for someone else to check.</p>
+        </figcaption>
+      </figure>
+      </div>
+      <div class="tool-foot">
+        <p class="fine">Example building, not a real project.</p>
+        <div class="strip-nav" id="toolNav" hidden>
+          <span id="toolCount"></span>
+          <button type="button" class="btn btn-line" id="toolPlay" hidden>Pause</button>
+          <button type="button" class="btn btn-line" id="toolPrev">Previous</button>
+          <button type="button" class="btn btn-line" id="toolNext">Next</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- SERVICES -->
   <section class="services" id="services">
     <div class="wrap">
@@ -594,6 +658,7 @@
 <script src="js/main.js"></script>
 <script src="js/beam.js"></script>
 <script src="js/symbol.js"></script>
+<script src="js/tool.js"></script>
 <script type="module" src="js/tower.js"></script>
 
 </body>
